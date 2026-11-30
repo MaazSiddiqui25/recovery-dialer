@@ -1,0 +1,36 @@
+import { createBrowserRouter, Navigate } from 'react-router'
+import { LoginPage } from './LoginPage'
+import { HomeRedirect, RequireRole } from './AuthGates'
+import { CallerLayout } from './layouts/CallerLayout'
+import { AdminLayout } from './layouts/AdminLayout'
+import { Placeholder } from './Placeholder'
+
+export const router = createBrowserRouter([
+  { path: '/login', element: <LoginPage /> },
+  { path: '/', element: <HomeRedirect /> },
+  {
+    path: '/caller',
+    element: (
+      <RequireRole role="caller">
+        <CallerLayout />
+      </RequireRole>
+    ),
+    children: [
+      // ---- Caller routes (Yousuf) ----
+      { index: true, element: <Placeholder title="Your queue" message="Coming in Y1." /> },
+    ],
+  },
+  {
+    path: '/admin',
+    element: (
+      <RequireRole role="admin">
+        <AdminLayout />
+      </RequireRole>
+    ),
+    children: [
+      // ---- Admin routes (Maaz) ----
+      { index: true, element: <Placeholder title="Admin home" message="Upload, assignment and stats come in M1–M4." /> },
+    ],
+  },
+  { path: '*', element: <Navigate to="/" replace /> },
+])
