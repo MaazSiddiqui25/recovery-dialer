@@ -1,0 +1,6 @@
+# Customer data - never commit
+*.xlsx
+*.xls
+*.csv
+.env
+.env.*
