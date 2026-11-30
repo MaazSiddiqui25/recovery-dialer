@@ -330,6 +330,11 @@ export type Database = {
     }
     Functions: {
       is_admin: { Args: never; Returns: boolean }
+      merge_upload: {
+        Args: { p_dry_run?: boolean; p_file_name: string; p_rows: Json }
+        Returns: Json
+      }
+      normalize_phone: { Args: { p_raw: string }; Returns: string }
     }
     Enums: {
       contact_type: "customer" | "guarantor" | "whatsapp"
