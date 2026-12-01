@@ -134,6 +134,13 @@ export type Database = {
             referencedColumns: ["account_no"]
           },
           {
+            foreignKeyName: "assignments_account_no_fkey"
+            columns: ["account_no"]
+            isOneToOne: true
+            referencedRelation: "caller_queue"
+            referencedColumns: ["account_no"]
+          },
+          {
             foreignKeyName: "assignments_assigned_by_fkey"
             columns: ["assigned_by"]
             isOneToOne: false
@@ -193,6 +200,13 @@ export type Database = {
             columns: ["account_no"]
             isOneToOne: false
             referencedRelation: "accounts"
+            referencedColumns: ["account_no"]
+          },
+          {
+            foreignKeyName: "calls_account_no_fkey"
+            columns: ["account_no"]
+            isOneToOne: false
+            referencedRelation: "caller_queue"
             referencedColumns: ["account_no"]
           },
           {
@@ -273,6 +287,13 @@ export type Database = {
             referencedColumns: ["account_no"]
           },
           {
+            foreignKeyName: "repo_status_account_no_fkey"
+            columns: ["account_no"]
+            isOneToOne: true
+            referencedRelation: "caller_queue"
+            referencedColumns: ["account_no"]
+          },
+          {
             foreignKeyName: "repo_status_confirmed_by_fkey"
             columns: ["confirmed_by"]
             isOneToOne: false
@@ -332,7 +353,39 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      caller_queue: {
+        Row: {
+          account_no: string | null
+          arrears: number | null
+          branch: string | null
+          created_at: string | null
+          customer_name: string | null
+          dealer_name: string | null
+          installment_amount: number | null
+          is_active: boolean | null
+          last_call_at: string | null
+          last_outcome: string | null
+          last_upload_id: number | null
+          next_callback_at: string | null
+          next_due_date: string | null
+          oms_comment: string | null
+          oms_status: string | null
+          phone: string | null
+          phone2: string | null
+          remaining_balance: number | null
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "accounts_last_upload_id_fkey"
+            columns: ["last_upload_id"]
+            isOneToOne: false
+            referencedRelation: "uploads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       assign_accounts: {
