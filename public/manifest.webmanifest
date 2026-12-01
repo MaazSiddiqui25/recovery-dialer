@@ -1,4 +1,5 @@
 {
+  "id": "/",
   "name": "Recovery Dialer",
   "short_name": "Recovery",
   "description": "Call queue for Qist Bazaar recovery callers",
