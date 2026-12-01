@@ -58,6 +58,7 @@ export type Database = {
           remaining_balance: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           account_no: string
           arrears?: number
@@ -111,6 +112,7 @@ export type Database = {
           assigned_by: string | null
           caller_id: string
         }
+        ComputedFields: never
         Insert: {
           account_no: string
           assigned_at?: string
@@ -160,6 +162,7 @@ export type Database = {
           phone_dialed: string | null
           promised_at: string | null
         }
+        ComputedFields: never
         Insert: {
           account_no: string
           call_started_at?: string | null
@@ -210,6 +213,7 @@ export type Database = {
           role: Database["public"]["Enums"]["user_role"]
           username: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -239,6 +243,7 @@ export type Database = {
           state: Database["public"]["Enums"]["repo_state"]
           verify_by: string | null
         }
+        ComputedFields: never
         Insert: {
           account_no: string
           confirmed_at?: string | null
@@ -294,6 +299,7 @@ export type Database = {
           total_rows: number
           uploaded_by: string | null
         }
+        ComputedFields: never
         Insert: {
           changed_count?: number
           created_at?: string
@@ -329,12 +335,21 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      is_admin: { Args: never; Returns: boolean }
+      assign_accounts: {
+        Args: { p_account_nos: string[]; p_caller_id: string }
+        Returns: Json
+      }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       merge_upload: {
         Args: { p_dry_run?: boolean; p_file_name: string; p_rows: Json }
         Returns: Json
       }
       normalize_phone: { Args: { p_raw: string }; Returns: string }
+      set_caller_active: {
+        Args: { p_active: boolean; p_caller_id: string }
+        Returns: Json
+      }
+      unassign_accounts: { Args: { p_account_nos: string[] }; Returns: Json }
     }
     Enums: {
       contact_type: "customer" | "guarantor" | "whatsapp"
