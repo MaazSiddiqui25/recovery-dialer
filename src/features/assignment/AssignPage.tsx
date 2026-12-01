@@ -12,6 +12,7 @@ import {
   unassignAccounts,
 } from './assignmentApi'
 import type { AccountRow, Caller } from './assignmentApi'
+import { AddCallerForm } from './AddCallerForm'
 
 type OwnerFilter = 'all' | 'unassigned' | string // string = a caller id
 
@@ -211,10 +212,7 @@ export function AssignPage() {
             })}
           </ul>
         )}
-        <p className="text-xs text-slate-500">
-          New callers are added in the Supabase dashboard for now (Authentication → Add user, plus a profiles row). An
-          "Add caller" button comes in M2c.
-        </p>
+        <AddCallerForm onCreated={reload} />
       </Card>
 
       {/* ---------- Filters ---------- */}

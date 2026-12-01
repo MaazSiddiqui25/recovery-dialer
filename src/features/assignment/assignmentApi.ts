@@ -106,3 +106,20 @@ export async function setCallerActive(callerId: string, active: boolean): Promis
 export function callerLabel(c: Caller): string {
   return c.full_name ? `${c.full_name} (${c.username})` : c.username
 }
+
+/** M2c: create a caller login + profile through the `create-caller` Edge Function (admin only). */
+export async function createCaller(input: { username: string; full_name: string; password: string }): Promise<void> {
+  const { error } = await supabase.functions.invoke('create-caller', { body: input })
+  if (!error) return
+  // The function answers with { error: "..." }; show that text instead of a generic message.
+  const context = (error as { context?: Response }).context
+  if (context && typeof context.json === 'function') {
+    try {
+      const body = (await context.json()) as { error?: string }
+      if (body?.error) throw new Error(body.error)
+    } catch (inner) {
+      if (inner instanceof Error && inner.message) throw inner
+    }
+  }
+  throw new Error(error.message)
+}
