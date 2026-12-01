@@ -1,10 +1,11 @@
+
 import { createBrowserRouter, Navigate } from 'react-router'
 import { LoginPage } from './LoginPage'
 import { HomeRedirect, RequireRole } from './AuthGates'
 import { CallerLayout } from './layouts/CallerLayout'
 import { AdminLayout } from './layouts/AdminLayout'
 import { Placeholder } from './Placeholder'
-
+import { UploadPage } from '../features/upload/UploadPage'
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   { path: '/', element: <HomeRedirect /> },
@@ -29,6 +30,7 @@ export const router = createBrowserRouter([
     ),
     children: [
       // ---- Admin routes (Maaz) ----
+      { path: 'upload', element: <UploadPage /> },
       { index: true, element: <Placeholder title="Admin home" message="Upload, assignment and stats come in M1–M4." /> },
     ],
   },
