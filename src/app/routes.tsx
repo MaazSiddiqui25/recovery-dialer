@@ -4,6 +4,7 @@ import { HomeRedirect, RequireRole } from './AuthGates'
 import { CallerLayout } from './layouts/CallerLayout'
 import { AdminLayout } from './layouts/AdminLayout'
 import { Placeholder } from './Placeholder'
+import { AssignPage } from '../features/assignment/AssignPage'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -29,6 +30,7 @@ export const router = createBrowserRouter([
     ),
     children: [
       // ---- Admin routes (Maaz) ----
+            { path: 'assign', element: <AssignPage /> },
       { index: true, element: <Placeholder title="Admin home" message="Upload, assignment and stats come in M1–M4." /> },
     ],
   },
