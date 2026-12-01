@@ -6,6 +6,8 @@ import { AdminLayout } from './layouts/AdminLayout'
 import { Placeholder } from './Placeholder'
 import { UploadPage } from '../features/upload/UploadPage'
 import { AssignPage } from '../features/assignment/AssignPage'
+import { QueuePage } from '../features/queue/QueuePage'
+
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   { path: '/', element: <HomeRedirect /> },
@@ -18,7 +20,7 @@ export const router = createBrowserRouter([
     ),
     children: [
       // ---- Caller routes (Yousuf) ----
-      { index: true, element: <Placeholder title="Your queue" message="Coming in Y1." /> },
+        { index: true, element: <QueuePage /> },
     ],
   },
   {
