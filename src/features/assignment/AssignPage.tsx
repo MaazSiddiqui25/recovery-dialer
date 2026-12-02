@@ -12,14 +12,14 @@ import {
   unassignAccounts,
 } from './assignmentApi'
 import type { AccountRow, Caller } from './assignmentApi'
-import { dueDay, isDueToday, karachiToday, ordinal, shortDate } from './dueDates'
+import { datesOfMonth, dueDay, isDueOn, karachiToday, ordinal, shortDate } from './dueDates'
 import { AddCallerForm } from './AddCallerForm'
 
 type OwnerFilter = 'all' | 'unassigned' | string // string = a caller id
-type StatusFilter = 'all' | 'behind' | 'due_today'
+type StatusFilter = 'all' | 'behind' | 'due_on'
 
 const money = (n: number | null) => (n === null ? '–' : `Rs ${Math.round(n).toLocaleString('en-PK')}`)
-const SHOW_LIMIT = 300 // rows drawn at once; filter to narrow down
+const SHOW_LIMIT = 1000 // rows drawn at once; filter to narrow down
 
 export function AssignPage() {
   const [accounts, setAccounts] = useState<AccountRow[]>([])
@@ -35,6 +35,7 @@ export function AssignPage() {
   const [owner, setOwner] = useState<OwnerFilter>('all')
   const [status, setStatus] = useState<StatusFilter>('all')
   const today = karachiToday()
+  const [dueDate, setDueDate] = useState(today)
 
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [targetCaller, setTargetCaller] = useState('')
@@ -69,7 +70,7 @@ export function AssignPage() {
       .filter((a) => branch === 'all' || a.branch === branch)
       .filter((a) => (owner === 'all' ? true : owner === 'unassigned' ? !a.caller_id : a.caller_id === owner))
       .filter((a) =>
-        status === 'behind' ? a.arrears > 0 : status === 'due_today' ? isDueToday(a.next_due_date, a.arrears, today) : true,
+        status === 'behind' ? a.arrears > 0 : status === 'due_on' ? isDueOn(a.next_due_date, a.arrears, dueDate) : true,
       )
       .filter(
         (a) =>
@@ -80,7 +81,7 @@ export function AssignPage() {
           (a.dealer_name ?? '').toLowerCase().includes(q),
       )
       .sort((x, y) => y.arrears - x.arrears || x.account_no.localeCompare(y.account_no))
-  }, [accounts, search, branch, owner, status, today])
+  }, [accounts, search, branch, owner, status, dueDate])
 
   const counts = useMemo(() => {
     const perCaller = new Map<string, { total: number; behind: number }>()
@@ -97,6 +98,20 @@ export function AssignPage() {
     }
     return { perCaller, unassigned }
   }, [accounts])
+
+  // How many customers are due on each date of the chosen month (ignores the status filter).
+  const dueByDate = useMemo(() => {
+    const dates = datesOfMonth(dueDate)
+    return dates.map((date) => ({
+      date,
+      count: accounts.filter(
+        (a) =>
+          (branch === 'all' || a.branch === branch) &&
+          (owner === 'all' ? true : owner === 'unassigned' ? !a.caller_id : a.caller_id === owner) &&
+          isDueOn(a.next_due_date, a.arrears, date),
+      ).length,
+    }))
+  }, [accounts, branch, owner, dueDate])
 
   const allFilteredSelected = filtered.length > 0 && filtered.every((a) => selected.has(a.account_no))
 
@@ -174,7 +189,7 @@ export function AssignPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" style={{ paddingBottom: 'calc(7rem + env(safe-area-inset-bottom))' }}>
       <h1 className="text-xl font-bold text-slate-800">Assign accounts</h1>
 
       {error && <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
@@ -245,12 +260,12 @@ export function AssignPage() {
             </option>
           ))}
         </select>
-        <div className="flex flex-wrap gap-2 sm:col-span-4">
+        <div className="flex flex-wrap items-center gap-2 sm:col-span-4">
           {(
             [
               ['all', 'All customers'],
               ['behind', 'Behind on payments'],
-              ['due_today', `Due today (${ordinal(Number(today.slice(8, 10)))})`],
+              ['due_on', 'Due on a date'],
             ] as const
           ).map(([value, label]) => (
             <button
@@ -264,11 +279,133 @@ export function AssignPage() {
               {label}
             </button>
           ))}
+          {status === 'due_on' && (
+            <input
+              type="date"
+              value={dueDate}
+              onChange={(e) => e.target.value && setDueDate(e.target.value)}
+              className="min-h-10 rounded-xl border border-slate-300 px-2 text-sm"
+            />
+          )}
         </div>
+        {status === 'due_on' && (
+          <div className="sm:col-span-4">
+            <p className="mb-1 text-xs text-slate-500">
+              Customers still owing, by due date ({new Date(dueDate + 'T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })}). Tap a day.
+            </p>
+            <div className="grid grid-cols-7 gap-1">
+              {dueByDate.map(({ date, count }) => (
+                <button
+                  key={date}
+                  type="button"
+                  onClick={() => setDueDate(date)}
+                  className={`rounded-lg border p-1 text-center text-xs ${
+                    date === dueDate
+                      ? 'border-emerald-600 bg-emerald-600 text-white'
+                      : date === today
+                        ? 'border-amber-400 bg-amber-50 text-slate-800'
+                        : 'border-slate-200 bg-white text-slate-700'
+                  }`}
+                >
+                  <div className="font-semibold">{Number(date.slice(8, 10))}</div>
+                  <div className={date === dueDate ? 'text-white' : count ? 'text-slate-600' : 'text-slate-300'}>{count}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </Card>
+
+      {/* ---------- Account list ---------- */}
+      <Card className="overflow-x-auto p-0">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 px-3 py-2">
+          <p className="font-semibold text-slate-800">
+            {filtered.length} account{filtered.length === 1 ? '' : 's'}
+            {status === 'due_on' && ` due on ${shortDate(dueDate)}`}
+            {status === 'behind' && ' behind on payments'}
+          </p>
+          <p className="text-sm text-slate-500">
+            Total arrears {money(filtered.reduce((sum, a) => sum + a.arrears, 0))}
+          </p>
+        </div>
+        {filtered.length === 0 ? (
+          <EmptyState title="No accounts match" message="Change the filters above." />
+        ) : (
+          <table className="w-full text-left text-sm">
+            <thead className="bg-slate-50 text-slate-600">
+              <tr>
+                <th className="p-2">
+                  <input type="checkbox" checked={allFilteredSelected} onChange={toggleAllFiltered} title="Select all shown" />
+                </th>
+                <th className="p-2 text-right">#</th>
+                <th className="p-2">Account</th>
+                <th className="p-2">Customer</th>
+                <th className="p-2">Branch</th>
+                <th className="p-2 text-right">Arrears</th>
+                <th className="p-2">Due day</th>
+                <th className="p-2">Unpaid since / next due</th>
+                <th className="p-2">Caller</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filtered.slice(0, SHOW_LIMIT).map((a, i) => {
+                const c = a.caller_id ? callerById.get(a.caller_id) : undefined
+                return (
+                  <tr
+                    key={a.account_no}
+                    className={`cursor-pointer ${selected.has(a.account_no) ? 'bg-emerald-50' : 'hover:bg-slate-50'}`}
+                    onClick={() => toggle(a.account_no)}
+                  >
+                    <td className="p-2">
+                      <input type="checkbox" checked={selected.has(a.account_no)} readOnly />
+                    </td>
+                    <td className="p-2 text-right text-xs text-slate-400">{i + 1}</td>
+                    <td className="p-2 font-mono text-xs">{a.account_no}</td>
+                    <td className="p-2">
+                      <div className="text-slate-800">{a.customer_name ?? '–'}</div>
+                      <div className="text-xs text-slate-500">{a.dealer_name ?? ''}</div>
+                    </td>
+                    <td className="p-2">{a.branch ?? '–'}</td>
+                    <td className={`p-2 text-right ${a.arrears > 0 ? 'font-semibold text-red-700' : 'text-slate-500'}`}>
+                      {money(a.arrears)}
+                    </td>
+                    <td className="p-2">{dueDay(a.next_due_date) ? ordinal(dueDay(a.next_due_date)!) : '–'}</td>
+                    <td className="p-2">
+                      {!a.next_due_date ? (
+                        '–'
+                      ) : a.arrears > 0 || a.next_due_date < today ? (
+                        <span className="text-red-700">since {shortDate(a.next_due_date)}</span>
+                      ) : (
+                        <span className="text-slate-600">next {shortDate(a.next_due_date)}</span>
+                      )}
+                      {isDueOn(a.next_due_date, a.arrears, today) && (
+                        <span className="ml-1 rounded bg-amber-100 px-1 text-xs text-amber-800">today</span>
+                      )}
+                    </td>
+                    <td className="p-2">
+                      {c ? (
+                        <Badge tone={c.active ? 'blue' : 'neutral'}>{c.username}</Badge>
+                      ) : (
+                        <span className="text-xs text-slate-400">unassigned</span>
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        )}
+        <p className="border-t border-slate-100 p-2 text-xs text-slate-500">
+          {filtered.length} account(s) match.
+          {filtered.length > SHOW_LIMIT && ` Showing the first ${SHOW_LIMIT}; "select all" still selects all ${filtered.length}.`}
+        </p>
       </Card>
 
       {/* ---------- Action bar ---------- */}
-      <Card className="flex flex-wrap items-center gap-2">
+      <Card
+        className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 shadow-lg"
+        style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
+      >
         <span className="text-sm font-medium text-slate-700">{selected.size} selected</span>
         <select
           value={targetCaller}
@@ -293,79 +430,6 @@ export function AssignPage() {
             Clear selection
           </button>
         )}
-      </Card>
-
-      {/* ---------- Account list ---------- */}
-      <Card className="overflow-x-auto p-0">
-        {filtered.length === 0 ? (
-          <EmptyState title="No accounts match" message="Change the filters above." />
-        ) : (
-          <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-slate-600">
-              <tr>
-                <th className="p-2">
-                  <input type="checkbox" checked={allFilteredSelected} onChange={toggleAllFiltered} title="Select all shown" />
-                </th>
-                <th className="p-2">Account</th>
-                <th className="p-2">Customer</th>
-                <th className="p-2">Branch</th>
-                <th className="p-2 text-right">Arrears</th>
-                <th className="p-2">Due day</th>
-                <th className="p-2">Unpaid since / next due</th>
-                <th className="p-2">Caller</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filtered.slice(0, SHOW_LIMIT).map((a) => {
-                const c = a.caller_id ? callerById.get(a.caller_id) : undefined
-                return (
-                  <tr
-                    key={a.account_no}
-                    className={`cursor-pointer ${selected.has(a.account_no) ? 'bg-emerald-50' : 'hover:bg-slate-50'}`}
-                    onClick={() => toggle(a.account_no)}
-                  >
-                    <td className="p-2">
-                      <input type="checkbox" checked={selected.has(a.account_no)} readOnly />
-                    </td>
-                    <td className="p-2 font-mono text-xs">{a.account_no}</td>
-                    <td className="p-2">
-                      <div className="text-slate-800">{a.customer_name ?? '–'}</div>
-                      <div className="text-xs text-slate-500">{a.dealer_name ?? ''}</div>
-                    </td>
-                    <td className="p-2">{a.branch ?? '–'}</td>
-                    <td className={`p-2 text-right ${a.arrears > 0 ? 'font-semibold text-red-700' : 'text-slate-500'}`}>
-                      {money(a.arrears)}
-                    </td>
-                    <td className="p-2">{dueDay(a.next_due_date) ? ordinal(dueDay(a.next_due_date)!) : '–'}</td>
-                    <td className="p-2">
-                      {!a.next_due_date ? (
-                        '–'
-                      ) : a.arrears > 0 || a.next_due_date < today ? (
-                        <span className="text-red-700">since {shortDate(a.next_due_date)}</span>
-                      ) : (
-                        <span className="text-slate-600">next {shortDate(a.next_due_date)}</span>
-                      )}
-                      {isDueToday(a.next_due_date, a.arrears, today) && (
-                        <span className="ml-1 rounded bg-amber-100 px-1 text-xs text-amber-800">today</span>
-                      )}
-                    </td>
-                    <td className="p-2">
-                      {c ? (
-                        <Badge tone={c.active ? 'blue' : 'neutral'}>{c.username}</Badge>
-                      ) : (
-                        <span className="text-xs text-slate-400">unassigned</span>
-                      )}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        )}
-        <p className="border-t border-slate-100 p-2 text-xs text-slate-500">
-          {filtered.length} account(s) match.
-          {filtered.length > SHOW_LIMIT && ` Showing the first ${SHOW_LIMIT}; "select all" still selects all ${filtered.length}.`}
-        </p>
       </Card>
     </div>
   )
