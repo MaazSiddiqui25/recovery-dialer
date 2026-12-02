@@ -12,9 +12,11 @@ import {
   unassignAccounts,
 } from './assignmentApi'
 import type { AccountRow, Caller } from './assignmentApi'
+import { dueDay, isDueToday, karachiToday, ordinal, shortDate } from './dueDates'
 import { AddCallerForm } from './AddCallerForm'
 
 type OwnerFilter = 'all' | 'unassigned' | string // string = a caller id
+type StatusFilter = 'all' | 'behind' | 'due_today'
 
 const money = (n: number | null) => (n === null ? '–' : `Rs ${Math.round(n).toLocaleString('en-PK')}`)
 const SHOW_LIMIT = 300 // rows drawn at once; filter to narrow down
@@ -31,7 +33,8 @@ export function AssignPage() {
   const [search, setSearch] = useState('')
   const [branch, setBranch] = useState('all')
   const [owner, setOwner] = useState<OwnerFilter>('all')
-  const [behindOnly, setBehindOnly] = useState(false)
+  const [status, setStatus] = useState<StatusFilter>('all')
+  const today = karachiToday()
 
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [targetCaller, setTargetCaller] = useState('')
@@ -65,7 +68,9 @@ export function AssignPage() {
     return accounts
       .filter((a) => branch === 'all' || a.branch === branch)
       .filter((a) => (owner === 'all' ? true : owner === 'unassigned' ? !a.caller_id : a.caller_id === owner))
-      .filter((a) => !behindOnly || a.arrears > 0)
+      .filter((a) =>
+        status === 'behind' ? a.arrears > 0 : status === 'due_today' ? isDueToday(a.next_due_date, a.arrears, today) : true,
+      )
       .filter(
         (a) =>
           !q ||
@@ -75,7 +80,7 @@ export function AssignPage() {
           (a.dealer_name ?? '').toLowerCase().includes(q),
       )
       .sort((x, y) => y.arrears - x.arrears || x.account_no.localeCompare(y.account_no))
-  }, [accounts, search, branch, owner, behindOnly])
+  }, [accounts, search, branch, owner, status, today])
 
   const counts = useMemo(() => {
     const perCaller = new Map<string, { total: number; behind: number }>()
@@ -240,10 +245,26 @@ export function AssignPage() {
             </option>
           ))}
         </select>
-        <label className="flex items-center gap-2 text-sm text-slate-700 sm:col-span-4">
-          <input type="checkbox" checked={behindOnly} onChange={(e) => setBehindOnly(e.target.checked)} />
-          Only customers who are behind (arrears &gt; 0)
-        </label>
+        <div className="flex flex-wrap gap-2 sm:col-span-4">
+          {(
+            [
+              ['all', 'All customers'],
+              ['behind', 'Behind on payments'],
+              ['due_today', `Due today (${ordinal(Number(today.slice(8, 10)))})`],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setStatus(value)}
+              className={`min-h-10 rounded-full border px-4 text-sm ${
+                status === value ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 bg-white text-slate-700'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </Card>
 
       {/* ---------- Action bar ---------- */}
@@ -289,7 +310,8 @@ export function AssignPage() {
                 <th className="p-2">Customer</th>
                 <th className="p-2">Branch</th>
                 <th className="p-2 text-right">Arrears</th>
-                <th className="p-2">Next due</th>
+                <th className="p-2">Due day</th>
+                <th className="p-2">Unpaid since / next due</th>
                 <th className="p-2">Caller</th>
               </tr>
             </thead>
@@ -314,7 +336,19 @@ export function AssignPage() {
                     <td className={`p-2 text-right ${a.arrears > 0 ? 'font-semibold text-red-700' : 'text-slate-500'}`}>
                       {money(a.arrears)}
                     </td>
-                    <td className="p-2">{a.next_due_date ?? '–'}</td>
+                    <td className="p-2">{dueDay(a.next_due_date) ? ordinal(dueDay(a.next_due_date)!) : '–'}</td>
+                    <td className="p-2">
+                      {!a.next_due_date ? (
+                        '–'
+                      ) : a.arrears > 0 || a.next_due_date < today ? (
+                        <span className="text-red-700">since {shortDate(a.next_due_date)}</span>
+                      ) : (
+                        <span className="text-slate-600">next {shortDate(a.next_due_date)}</span>
+                      )}
+                      {isDueToday(a.next_due_date, a.arrears, today) && (
+                        <span className="ml-1 rounded bg-amber-100 px-1 text-xs text-amber-800">today</span>
+                      )}
+                    </td>
                     <td className="p-2">
                       {c ? (
                         <Badge tone={c.active ? 'blue' : 'neutral'}>{c.username}</Badge>
