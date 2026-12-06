@@ -47,6 +47,7 @@ export type Database = {
           created_at: string
           customer_name: string | null
           dealer_name: string | null
+          first_installment_due: string | null
           installment_amount: number | null
           is_active: boolean
           last_upload_id: number | null
@@ -66,6 +67,7 @@ export type Database = {
           created_at?: string
           customer_name?: string | null
           dealer_name?: string | null
+          first_installment_due?: string | null
           installment_amount?: number | null
           is_active?: boolean
           last_upload_id?: number | null
@@ -84,6 +86,7 @@ export type Database = {
           created_at?: string
           customer_name?: string | null
           dealer_name?: string | null
+          first_installment_due?: string | null
           installment_amount?: number | null
           is_active?: boolean
           last_upload_id?: number | null

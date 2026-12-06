@@ -13,6 +13,7 @@ export type AccountRow = {
   arrears: number
   installment_amount: number | null
   next_due_date: string | null
+  first_installment_due: string | null
   caller_id: string | null
 }
 
@@ -40,7 +41,7 @@ export async function loadAccounts(): Promise<AccountRow[]> {
     const { data, error } = await supabase
       .from('accounts')
       .select(
-        'account_no, customer_name, phone, branch, dealer_name, arrears, installment_amount, next_due_date, assignments(caller_id)',
+        'account_no, customer_name, phone, branch, dealer_name, arrears, installment_amount, next_due_date, first_installment_due, assignments(caller_id)',
       )
       .eq('is_active', true)
       .order('account_no')
@@ -60,6 +61,7 @@ export async function loadAccounts(): Promise<AccountRow[]> {
         arrears: Number(r.arrears ?? 0),
         installment_amount: r.installment_amount === null ? null : Number(r.installment_amount),
         next_due_date: r.next_due_date,
+        first_installment_due: r.first_installment_due ?? null,
         caller_id: assignment?.caller_id ?? null,
       })
     }

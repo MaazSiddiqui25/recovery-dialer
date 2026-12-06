@@ -18,6 +18,7 @@ export const COLUMN_MAP = {
   short_or_excess: 'ShortOrExcess',
   next_due_date: 'NextDueDate',
   oms_comment: 'Comment',
+  first_installment_due: 'FirstInstallmentDue', // optional (M2f)
 } as const
 
 export type MergeKey = keyof typeof COLUMN_MAP
