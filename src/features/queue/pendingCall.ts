@@ -1,0 +1,45 @@
+// The call a caller started but hasn't logged yet. Kept in the phone's
+// storage (localStorage). Y2 uses callStartedAt for the approx call time.
+const KEY = 'recovery-dialer:pending-call'
+
+export type PendingCall = {
+  accountNo: string
+  customerName: string | null
+  phoneDialed: string
+  callStartedAt: string // ISO timestamp, when Call was tapped
+}
+
+export function savePendingCall(call: PendingCall) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(call))
+  } catch {
+    // storage blocked or full: the call still happens, it just isn't remembered
+  }
+}
+
+export function getPendingCall(): PendingCall | null {
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (!raw) return null
+    const v = JSON.parse(raw) as Partial<PendingCall>
+    if (typeof v.accountNo !== 'string' || typeof v.phoneDialed !== 'string' || typeof v.callStartedAt !== 'string') {
+      return null
+    }
+    return {
+      accountNo: v.accountNo,
+      customerName: v.customerName ?? null,
+      phoneDialed: v.phoneDialed,
+      callStartedAt: v.callStartedAt,
+    }
+  } catch {
+    return null
+  }
+}
+
+export function clearPendingCall() {
+  try {
+    localStorage.removeItem(KEY)
+  } catch {
+    // nothing to do
+  }
+}

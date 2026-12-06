@@ -1,27 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router'
 import { Badge, Button, Card, EmptyState, Spinner } from '../../shared/components'
 import { formatDate, formatDateTime, formatPKR, todayKarachi } from '../../shared/lib/format'
 import { fetchQueue, type QueueRow } from './queueApi'
-
-const OUTCOME_LABELS: Record<string, string> = {
-  promised: 'Promised',
-  no_answer: 'No answer',
-  blocked: 'Blocked',
-  paid: 'Paid',
-  repo_claim: 'Repo claim',
-  other: 'Other',
-  will_pay: 'Will pay',
-  doesnt_know_customer: "Doesn't know customer",
-  wrong_number: 'Wrong number',
-  refused: 'Refused',
-  whatsapp_opened: 'WhatsApp sent',
-}
+import { OUTCOME_LABELS } from './label'
+import { getPendingCall } from './pendingCall'
+import { PendingCallBanner } from './PendingCallBanner'
 
 function isCallbackDue(row: QueueRow) {
   return !!row.next_callback_at && new Date(row.next_callback_at).getTime() <= Date.now()
 }
 
 export function QueuePage() {
+  const [pending, setPending] = useState(() => getPendingCall())
   const [rows, setRows] = useState<QueueRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -53,6 +44,8 @@ export function QueuePage() {
 
   return (
     <div className="space-y-4">
+      {pending && <PendingCallBanner call={pending} onDismiss={() => setPending(null)} />}
+
       {/* Summary counts */}
       <div className="grid grid-cols-3 gap-2">
         <SummaryTile label="Due today" value={counts.dueToday} />
@@ -93,26 +86,30 @@ export function QueuePage() {
         <ul className="space-y-2">
           {rows.map((row) => (
             <li key={row.account_no ?? ''}>
-              {/* Y1b: tapping a card will open the customer card with the Call button */}
-              <Card className="space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="font-semibold text-slate-800">{row.customer_name ?? 'Unknown customer'}</p>
-                    <p className="text-xs text-slate-500">{row.account_no}</p>
+              <Link
+                to={`/caller/account/${encodeURIComponent(row.account_no ?? '')}`}
+                className="block active:opacity-80"
+              >
+                <Card className="space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-semibold text-slate-800">{row.customer_name ?? 'Unknown customer'}</p>
+                      <p className="text-xs text-slate-500">{row.account_no}</p>
+                    </div>
+                    {isCallbackDue(row) && <Badge tone="blue">Callback {formatDateTime(row.next_callback_at)}</Badge>}
                   </div>
-                  {isCallbackDue(row) && <Badge tone="blue">Callback {formatDateTime(row.next_callback_at)}</Badge>}
-                </div>
-                <div className="flex items-center justify-between text-sm">
-                  <span className="font-semibold text-red-600">Behind {formatPKR(row.arrears)}</span>
-                  <span className="text-slate-500">Due {formatDate(row.next_due_date)}</span>
-                </div>
-                {row.last_outcome && (
-                  <div className="flex items-center gap-2 text-xs text-slate-500">
-                    <Badge>{OUTCOME_LABELS[row.last_outcome] ?? row.last_outcome}</Badge>
-                    <span>{formatDateTime(row.last_call_at)}</span>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="font-semibold text-red-600">Behind {formatPKR(row.arrears)}</span>
+                    <span className="text-slate-500">Due {formatDate(row.next_due_date)}</span>
                   </div>
-                )}
-              </Card>
+                  {row.last_outcome && (
+                    <div className="flex items-center gap-2 text-xs text-slate-500">
+                      <Badge>{OUTCOME_LABELS[row.last_outcome] ?? row.last_outcome}</Badge>
+                      <span>{formatDateTime(row.last_call_at)}</span>
+                    </div>
+                  )}
+                </Card>
+              </Link>
             </li>
           ))}
         </ul>
