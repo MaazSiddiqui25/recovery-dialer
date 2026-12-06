@@ -7,6 +7,7 @@ import { Placeholder } from './Placeholder'
 import { UploadPage } from '../features/upload/UploadPage'
 import { AssignPage } from '../features/assignment/AssignPage'
 import { QueuePage } from '../features/queue/QueuePage'
+import { AccountPage } from '../features/queue/AccountPage'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -21,6 +22,7 @@ export const router = createBrowserRouter([
     children: [
       // ---- Caller routes (Yousuf) ----
         { index: true, element: <QueuePage /> },
+        { path: 'account/:accountNo', element: <AccountPage /> },
     ],
   },
   {
