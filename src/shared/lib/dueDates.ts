@@ -61,3 +61,57 @@ export function shortDate(iso: string): string {
   const [y, m, d] = iso.split('-').map(Number)
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 }
+
+// ---- M2g (Maaz): month status, shared by the assign screen and the caller queue ----
+// Manual section 6 "Due-date helpers" and section 11 (M2f, M2g).
+
+/** The fields the month rules need. Fits an `accounts` row and a `caller_queue` row. */
+export type DueAccount = {
+  arrears: number | null
+  next_due_date: string | null
+  first_installment_due: string | null
+}
+
+/** Which queue tab an account belongs to this month. Every account gets exactly one. */
+export type MonthStatus = 'due_today' | 'unpaid' | 'due_later' | 'paid'
+
+/**
+ * The account has an installment due in the month of `today` (its first installment is this
+ * month or earlier). Older uploads did not store first_installment_due: treat those as due.
+ */
+export function hasInstallmentThisMonth(a: DueAccount, today = karachiToday()): boolean {
+  if (!a.first_installment_due) return true
+  return a.first_installment_due.slice(0, 7) <= today.slice(0, 7)
+}
+
+/**
+ * Paid this month: has an installment this month, owes nothing (arrears 0), and the oldest unpaid
+ * installment is in a later month, so this month's installment is paid. New sales whose first
+ * installment is next month are NOT counted. Matches the OMS installments sheet's "Paid" rows.
+ */
+export function isPaidThisMonth(a: DueAccount, today = karachiToday()): boolean {
+  if (!hasInstallmentThisMonth(a, today) || (a.arrears ?? 0) > 0 || !a.next_due_date) return false
+  return a.next_due_date.slice(0, 7) > today.slice(0, 7)
+}
+
+/**
+ * Month status, checked in this order:
+ * 1. no installment this month (new sale)                       -> due_later
+ * 2. paid this month                                            -> paid
+ * 3. due today (isDueToday, includes behind customers due today) -> due_today
+ * 4. behind, or this month's due day is already past             -> unpaid
+ * 5. otherwise (due day later this month, or no due date)        -> due_later
+ */
+export function monthStatus(a: DueAccount, today = karachiToday()): MonthStatus {
+  const arrears = a.arrears ?? 0
+  if (!hasInstallmentThisMonth(a, today)) return 'due_later'
+  if (isPaidThisMonth(a, today)) return 'paid'
+  if (isDueToday(a.next_due_date, arrears, today)) return 'due_today'
+  if (arrears > 0) return 'unpaid'
+  const day = dueDay(a.next_due_date)
+  if (day !== null) {
+    const [y, m, d] = today.split('-').map(Number)
+    if (Math.min(day, daysInMonth(y, m)) < d) return 'unpaid'
+  }
+  return 'due_later'
+}
