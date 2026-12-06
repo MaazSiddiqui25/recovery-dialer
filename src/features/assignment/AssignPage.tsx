@@ -16,9 +16,36 @@ import { datesOfMonth, dueDay, isDueOn, karachiToday, ordinal, shortDate } from 
 import { AddCallerForm } from './AddCallerForm'
 
 type OwnerFilter = 'all' | 'unassigned' | string // string = a caller id
-type StatusFilter = 'all' | 'behind' | 'due_on'
+type StatusFilter = 'all' | 'behind' | 'due_on' | 'paid' | 'unpaid'
 
-const money = (n: number | null) => (n === null ? 'â€“' : `Rs ${Math.round(n).toLocaleString('en-PK')}`)
+/** The account has an installment due in the month of `today` (its first installment is this month or earlier). */
+function hasInstallmentThisMonth(a: AccountRow, today: string): boolean {
+  // Older uploads did not store first_installment_due: treat those accounts as due.
+  if (!a.first_installment_due) return true
+  return a.first_installment_due.slice(0, 7) <= today.slice(0, 7)
+}
+
+/**
+ * Paid this month: has an installment this month, owes nothing (arrears 0), and the oldest unpaid
+ * installment is in a later month, so this month's installment is paid. New sales whose first
+ * installment is next month are NOT counted. Matches the OMS installments sheet's "Paid" rows.
+ */
+function isPaidThisMonth(a: AccountRow, today: string): boolean {
+  if (!hasInstallmentThisMonth(a, today) || a.arrears > 0 || !a.next_due_date) return false
+  return a.next_due_date.slice(0, 7) > today.slice(0, 7)
+}
+
+/** Unpaid this month: has an installment this month that is not paid yet (includes customers behind). */
+function isUnpaidThisMonth(a: AccountRow, today: string): boolean {
+  return hasInstallmentThisMonth(a, today) && !isPaidThisMonth(a, today)
+}
+
+/** New sale that starts paying in a later month (no installment this month yet). */
+function startsLater(a: AccountRow, today: string): boolean {
+  return !hasInstallmentThisMonth(a, today)
+}
+
+const money = (n: number | null) => (n === null ? '–' : `Rs ${Math.round(n).toLocaleString('en-PK')}`)
 const SHOW_LIMIT = 1000 // rows drawn at once; filter to narrow down
 
 export function AssignPage() {
@@ -69,9 +96,7 @@ export function AssignPage() {
     return accounts
       .filter((a) => branch === 'all' || a.branch === branch)
       .filter((a) => (owner === 'all' ? true : owner === 'unassigned' ? !a.caller_id : a.caller_id === owner))
-      .filter((a) =>
-        status === 'behind' ? a.arrears > 0 : status === 'due_on' ? isDueOn(a.next_due_date, a.arrears, dueDate) : true,
-      )
+      .filter((a) => matchesStatus(a, status))
       .filter(
         (a) =>
           !q ||
@@ -81,7 +106,30 @@ export function AssignPage() {
           (a.dealer_name ?? '').toLowerCase().includes(q),
       )
       .sort((x, y) => y.arrears - x.arrears || x.account_no.localeCompare(y.account_no))
-  }, [accounts, search, branch, owner, status, dueDate])
+  }, [accounts, search, branch, owner, status, dueDate, today])
+
+  function matchesStatus(a: AccountRow, s: StatusFilter): boolean {
+    if (s === 'behind') return a.arrears > 0
+    if (s === 'due_on') return isDueOn(a.next_due_date, a.arrears, dueDate)
+    if (s === 'paid') return isPaidThisMonth(a, today)
+    if (s === 'unpaid') return isUnpaidThisMonth(a, today)
+    return true
+  }
+
+  // Counts for the status buttons (follow the branch and caller filters).
+  const statusCounts = useMemo(() => {
+    const scope = accounts
+      .filter((a) => branch === 'all' || a.branch === branch)
+      .filter((a) => (owner === 'all' ? true : owner === 'unassigned' ? !a.caller_id : a.caller_id === owner))
+    return {
+      all: scope.length,
+      behind: scope.filter((a) => a.arrears > 0).length,
+      due_on: scope.filter((a) => isDueOn(a.next_due_date, a.arrears, dueDate)).length,
+      paid: scope.filter((a) => isPaidThisMonth(a, today)).length,
+      unpaid: scope.filter((a) => isUnpaidThisMonth(a, today)).length,
+      later: scope.filter((a) => startsLater(a, today)).length,
+    } as Record<StatusFilter | 'later', number>
+  }, [accounts, branch, owner, dueDate, today])
 
   const counts = useMemo(() => {
     const perCaller = new Map<string, { total: number; behind: number }>()
@@ -201,7 +249,9 @@ export function AssignPage() {
       <Card className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="font-semibold text-slate-800">Callers</h2>
-          <span className="text-sm text-slate-500">{counts.unassigned} active accounts unassigned</span>
+          <button type="button" className="text-sm text-slate-600 underline" onClick={() => setOwner('unassigned')}>
+            {counts.unassigned} active accounts unassigned
+          </button>
         </div>
         {callers.length === 0 ? (
           <p className="text-sm text-slate-500">No callers yet.</p>
@@ -221,7 +271,7 @@ export function AssignPage() {
                       onClick={() => setOwner(c.id)}
                       title="Show this caller's accounts"
                     >
-                      {n?.total ?? 0} accounts Â· {n?.behind ?? 0} behind
+                      {n?.total ?? 0} accounts · {n?.behind ?? 0} behind
                     </button>
                     <Button variant="secondary" className="min-h-9 px-3 text-sm" disabled={busy} onClick={() => onToggleCaller(c)}>
                       {c.active ? 'Switch off' : 'Switch on'}
@@ -233,6 +283,39 @@ export function AssignPage() {
           </ul>
         )}
         <AddCallerForm onCreated={reload} />
+      </Card>
+
+      {/* ---------- This month ---------- */}
+      <Card className="space-y-2">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-semibold text-slate-800">
+            {new Date(today + 'T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })}
+          </h2>
+          <span className="text-xs text-slate-500">follows the branch and caller filters</span>
+        </div>
+        <div className="grid grid-cols-3 gap-2 text-center">
+          <button type="button" onClick={() => setStatus('all')} className="rounded-xl bg-slate-50 p-2">
+            <div className="text-2xl font-bold text-slate-800">{statusCounts.paid + statusCounts.unpaid}</div>
+            <div className="text-xs text-slate-600">due this month</div>
+          </button>
+          <button type="button" onClick={() => setStatus('paid')} className="rounded-xl bg-emerald-50 p-2">
+            <div className="text-2xl font-bold text-emerald-700">{statusCounts.paid}</div>
+            <div className="text-xs text-emerald-800">
+              paid
+              {statusCounts.paid + statusCounts.unpaid > 0 &&
+                ` (${Math.round((statusCounts.paid * 100) / (statusCounts.paid + statusCounts.unpaid))}%)`}
+            </div>
+          </button>
+          <button type="button" onClick={() => setStatus('unpaid')} className="rounded-xl bg-red-50 p-2">
+            <div className="text-2xl font-bold text-red-700">{statusCounts.unpaid}</div>
+            <div className="text-xs text-red-800">not paid yet</div>
+          </button>
+        </div>
+        {statusCounts.later > 0 && (
+          <p className="text-xs text-slate-500">
+            {statusCounts.later} new sale{statusCounts.later === 1 ? '' : 's'} start paying next month (not counted).
+          </p>
+        )}
       </Card>
 
       {/* ---------- Filters ---------- */}
@@ -253,7 +336,7 @@ export function AssignPage() {
         </select>
         <select value={owner} onChange={(e) => setOwner(e.target.value)} className="min-h-11 rounded-xl border border-slate-300 px-2">
           <option value="all">Any caller</option>
-          <option value="unassigned">Unassigned</option>
+          <option value="unassigned">Unassigned ({counts.unassigned})</option>
           {callers.map((c) => (
             <option key={c.id} value={c.id}>
               {callerLabel(c)}
@@ -265,6 +348,8 @@ export function AssignPage() {
             [
               ['all', 'All customers'],
               ['behind', 'Behind on payments'],
+              ['paid', 'Paid this month'],
+              ['unpaid', 'Unpaid this month'],
               ['due_on', 'Due on a date'],
             ] as const
           ).map(([value, label]) => (
@@ -276,7 +361,7 @@ export function AssignPage() {
                 status === value ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 bg-white text-slate-700'
               }`}
             >
-              {label}
+              {label} ({statusCounts[value]})
             </button>
           ))}
           {status === 'due_on' && (
@@ -323,6 +408,8 @@ export function AssignPage() {
             {filtered.length} account{filtered.length === 1 ? '' : 's'}
             {status === 'due_on' && ` due on ${shortDate(dueDate)}`}
             {status === 'behind' && ' behind on payments'}
+            {status === 'paid' && ' paid this month'}
+            {status === 'unpaid' && ' not paid this month'}
           </p>
           <p className="text-sm text-slate-500">
             Total arrears {money(filtered.reduce((sum, a) => sum + a.arrears, 0))}
@@ -362,17 +449,17 @@ export function AssignPage() {
                     <td className="p-2 text-right text-xs text-slate-400">{i + 1}</td>
                     <td className="p-2 font-mono text-xs">{a.account_no}</td>
                     <td className="p-2">
-                      <div className="text-slate-800">{a.customer_name ?? 'â€“'}</div>
+                      <div className="text-slate-800">{a.customer_name ?? '–'}</div>
                       <div className="text-xs text-slate-500">{a.dealer_name ?? ''}</div>
                     </td>
-                    <td className="p-2">{a.branch ?? 'â€“'}</td>
+                    <td className="p-2">{a.branch ?? '–'}</td>
                     <td className={`p-2 text-right ${a.arrears > 0 ? 'font-semibold text-red-700' : 'text-slate-500'}`}>
                       {money(a.arrears)}
                     </td>
-                    <td className="p-2">{dueDay(a.next_due_date) ? ordinal(dueDay(a.next_due_date)!) : 'â€“'}</td>
+                    <td className="p-2">{dueDay(a.next_due_date) ? ordinal(dueDay(a.next_due_date)!) : '–'}</td>
                     <td className="p-2">
                       {!a.next_due_date ? (
-                        'â€“'
+                        '–'
                       ) : a.arrears > 0 || a.next_due_date < today ? (
                         <span className="text-red-700">since {shortDate(a.next_due_date)}</span>
                       ) : (
@@ -412,7 +499,7 @@ export function AssignPage() {
           onChange={(e) => setTargetCaller(e.target.value)}
           className="min-h-11 rounded-xl border border-slate-300 px-2"
         >
-          <option value="">Choose callerâ€¦</option>
+          <option value="">Choose caller…</option>
           {activeCallers.map((c) => (
             <option key={c.id} value={c.id}>
               {callerLabel(c)}
