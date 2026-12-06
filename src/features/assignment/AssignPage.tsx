@@ -1,4 +1,4 @@
-// M2b (Maaz): admin screen to give accounts to callers and switch callers on/off.
+﻿// M2b (Maaz): admin screen to give accounts to callers and switch callers on/off.
 // Filter the list, tick accounts, pick a caller, press Assign.
 
 import { useEffect, useMemo, useState } from 'react'
@@ -12,13 +12,13 @@ import {
   unassignAccounts,
 } from './assignmentApi'
 import type { AccountRow, Caller } from './assignmentApi'
-import { datesOfMonth, dueDay, isDueOn, karachiToday, ordinal, shortDate } from './dueDates'
+import { datesOfMonth, dueDay, isDueOn, karachiToday, ordinal, shortDate } from '../../shared/lib/dueDates'
 import { AddCallerForm } from './AddCallerForm'
 
 type OwnerFilter = 'all' | 'unassigned' | string // string = a caller id
 type StatusFilter = 'all' | 'behind' | 'due_on'
 
-const money = (n: number | null) => (n === null ? '–' : `Rs ${Math.round(n).toLocaleString('en-PK')}`)
+const money = (n: number | null) => (n === null ? 'â€“' : `Rs ${Math.round(n).toLocaleString('en-PK')}`)
 const SHOW_LIMIT = 1000 // rows drawn at once; filter to narrow down
 
 export function AssignPage() {
@@ -221,7 +221,7 @@ export function AssignPage() {
                       onClick={() => setOwner(c.id)}
                       title="Show this caller's accounts"
                     >
-                      {n?.total ?? 0} accounts · {n?.behind ?? 0} behind
+                      {n?.total ?? 0} accounts Â· {n?.behind ?? 0} behind
                     </button>
                     <Button variant="secondary" className="min-h-9 px-3 text-sm" disabled={busy} onClick={() => onToggleCaller(c)}>
                       {c.active ? 'Switch off' : 'Switch on'}
@@ -362,17 +362,17 @@ export function AssignPage() {
                     <td className="p-2 text-right text-xs text-slate-400">{i + 1}</td>
                     <td className="p-2 font-mono text-xs">{a.account_no}</td>
                     <td className="p-2">
-                      <div className="text-slate-800">{a.customer_name ?? '–'}</div>
+                      <div className="text-slate-800">{a.customer_name ?? 'â€“'}</div>
                       <div className="text-xs text-slate-500">{a.dealer_name ?? ''}</div>
                     </td>
-                    <td className="p-2">{a.branch ?? '–'}</td>
+                    <td className="p-2">{a.branch ?? 'â€“'}</td>
                     <td className={`p-2 text-right ${a.arrears > 0 ? 'font-semibold text-red-700' : 'text-slate-500'}`}>
                       {money(a.arrears)}
                     </td>
-                    <td className="p-2">{dueDay(a.next_due_date) ? ordinal(dueDay(a.next_due_date)!) : '–'}</td>
+                    <td className="p-2">{dueDay(a.next_due_date) ? ordinal(dueDay(a.next_due_date)!) : 'â€“'}</td>
                     <td className="p-2">
                       {!a.next_due_date ? (
-                        '–'
+                        'â€“'
                       ) : a.arrears > 0 || a.next_due_date < today ? (
                         <span className="text-red-700">since {shortDate(a.next_due_date)}</span>
                       ) : (
@@ -412,7 +412,7 @@ export function AssignPage() {
           onChange={(e) => setTargetCaller(e.target.value)}
           className="min-h-11 rounded-xl border border-slate-300 px-2"
         >
-          <option value="">Choose caller…</option>
+          <option value="">Choose callerâ€¦</option>
           {activeCallers.map((c) => (
             <option key={c.id} value={c.id}>
               {callerLabel(c)}
