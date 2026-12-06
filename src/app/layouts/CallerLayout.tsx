@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router'
+import { Link,Outlet } from 'react-router'
 import { useAuth } from '../../shared/lib/authContext'
 import { Button } from '../../shared/components'
 
@@ -9,7 +9,7 @@ export function CallerLayout() {
       <header className="sticky top-0 z-10 bg-emerald-700 text-white">
         <div className="mx-auto flex max-w-md items-center justify-between px-4 py-3">
           <div>
-            <p className="text-lg font-bold">Recovery Dialer</p>
+            <Link to="/caller" className="text-lg font-bold">Recovery Dialer</Link>
             <p className="text-xs text-emerald-100">{profile?.full_name ?? profile?.username}</p>
           </div>
           <Button variant="ghost" className="text-white hover:bg-emerald-800" onClick={signOut}>

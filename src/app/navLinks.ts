@@ -1,0 +1,10 @@
+export type NavItem = { to: string; label: string; end?: boolean }
+
+// Admin menu shown under the admin header.
+// Same rule as routes.tsx: each person only ADDS their own lines.
+export const adminNav: NavItem[] = [
+  { to: '/admin', label: 'Home', end: true },
+  // ---- Admin pages (Maaz) ----
+  { to: '/admin/upload', label: 'Upload' },
+  { to: '/admin/assign', label: 'Assign' },
+]
