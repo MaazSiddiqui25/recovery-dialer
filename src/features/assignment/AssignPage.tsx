@@ -12,28 +12,20 @@ import {
   unassignAccounts,
 } from './assignmentApi'
 import type { AccountRow, Caller } from './assignmentApi'
-import { datesOfMonth, dueDay, isDueOn, karachiToday, ordinal, shortDate } from '../../shared/lib/dueDates'
+import {
+  datesOfMonth,
+  dueDay,
+  hasInstallmentThisMonth,
+  isDueOn,
+  isPaidThisMonth,
+  karachiToday,
+  ordinal,
+  shortDate,
+} from '../../shared/lib/dueDates'
 import { AddCallerForm } from './AddCallerForm'
 
 type OwnerFilter = 'all' | 'unassigned' | string // string = a caller id
 type StatusFilter = 'all' | 'behind' | 'due_on' | 'paid' | 'unpaid'
-
-/** The account has an installment due in the month of `today` (its first installment is this month or earlier). */
-function hasInstallmentThisMonth(a: AccountRow, today: string): boolean {
-  // Older uploads did not store first_installment_due: treat those accounts as due.
-  if (!a.first_installment_due) return true
-  return a.first_installment_due.slice(0, 7) <= today.slice(0, 7)
-}
-
-/**
- * Paid this month: has an installment this month, owes nothing (arrears 0), and the oldest unpaid
- * installment is in a later month, so this month's installment is paid. New sales whose first
- * installment is next month are NOT counted. Matches the OMS installments sheet's "Paid" rows.
- */
-function isPaidThisMonth(a: AccountRow, today: string): boolean {
-  if (!hasInstallmentThisMonth(a, today) || a.arrears > 0 || !a.next_due_date) return false
-  return a.next_due_date.slice(0, 7) > today.slice(0, 7)
-}
 
 /** Unpaid this month: has an installment this month that is not paid yet (includes customers behind). */
 function isUnpaidThisMonth(a: AccountRow, today: string): boolean {
