@@ -159,6 +159,30 @@ export type Database = {
           },
         ]
       }
+      caller_presence: {
+        Row: {
+          last_seen_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          last_seen_at: string
+          user_id: string
+        }
+        Update: {
+          last_seen_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "caller_presence_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       calls: {
         Row: {
           account_no: string
@@ -469,6 +493,19 @@ export type Database = {
         Args: { p_account_nos: string[]; p_caller_id: string }
         Returns: Json
       }
+      caller_activity_today: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          caller_id: string
+          calls_today: number
+          first_call_at: string
+          full_name: string
+          last_call_at: string
+          last_seen_at: string
+          promises_today: number
+          username: string
+        }[]
+      }
       claim_repo: {
         Args: { p_account_no: string; p_reason: string }
         Returns: Json
@@ -495,6 +532,7 @@ export type Database = {
         Args: { p_active: boolean; p_caller_id: string }
         Returns: Json
       }
+      touch_presence: { Args: Record<PropertyKey, never>; Returns: undefined }
       unassign_accounts: { Args: { p_account_nos: string[] }; Returns: Json }
     }
     Enums: {
