@@ -7,4 +7,5 @@ export const adminNav: NavItem[] = [
   // ---- Admin pages (Maaz) ----
   { to: '/admin/upload', label: 'Upload' },
   { to: '/admin/assign', label: 'Assign' },
+    { to: '/admin/repo', label: 'Repo' },
 ]
