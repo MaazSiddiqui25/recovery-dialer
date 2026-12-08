@@ -1,8 +1,10 @@
 import { Link,Outlet } from 'react-router'
 import { useAuth } from '../../shared/lib/authContext'
 import { Button } from '../../shared/components'
+import { usePresenceHeartbeat } from '../usePresenceHeartbeat'
 
 export function CallerLayout() {
+  usePresenceHeartbeat()
   const { profile, signOut } = useAuth()
   return (
     <div className="min-h-screen bg-slate-100">
