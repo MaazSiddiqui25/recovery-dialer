@@ -3,9 +3,9 @@ import { LoginPage } from './LoginPage'
 import { HomeRedirect, RequireRole } from './AuthGates'
 import { CallerLayout } from './layouts/CallerLayout'
 import { AdminLayout } from './layouts/AdminLayout'
-import { Placeholder } from './Placeholder'
 import { UploadPage } from '../features/upload/UploadPage'
 import { AssignPage } from '../features/assignment/AssignPage'
+import { AdminHomePage } from '../features/stats/AdminHomePage'
 import { QueuePage } from '../features/queue/QueuePage'
 import { AccountPage } from '../features/queue/AccountPage'
 import { RepoPage } from '../features/repo/RepoPage'
@@ -38,7 +38,7 @@ export const router = createBrowserRouter([
             { path: 'repo', element: <RepoPage /> },
       { path: 'upload', element: <UploadPage /> },
       { path: 'assign', element: <AssignPage /> },
-      { index: true, element: <Placeholder title="Admin home" message="Upload, assignment and stats come in M1–M4." /> },
+      { index: true, element: <AdminHomePage /> },
     ],
   },
   { path: '*', element: <Navigate to="/" replace /> },

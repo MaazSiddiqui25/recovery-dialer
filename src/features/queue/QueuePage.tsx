@@ -7,6 +7,7 @@ import { fetchQueue, type QueueRow } from './queueApi'
 import { OUTCOME_LABELS } from './label'
 import { getPendingCall } from './pendingCall'
 import { PendingCallBanner } from './PendingCallBanner'
+import { useAuth } from '../../shared/lib/authContext'
 
 // Tabs, groups and order follow manual section 6, "Queue order and tabs".
 
@@ -48,7 +49,8 @@ function compareInGroup(a: QueueRow, b: QueueRow, group: number) {
 }
 
 export function QueuePage() {
-  const [pending, setPending] = useState(() => getPendingCall())
+  const { session } = useAuth()
+  const [pending, setPending] = useState(() => getPendingCall(session?.user.id))
   const [rows, setRows] = useState<QueueRow[]>([])
   const [now, setNow] = useState(() => Date.now())
   const [loading, setLoading] = useState(true)
