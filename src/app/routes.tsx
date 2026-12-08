@@ -9,6 +9,7 @@ import { AdminHomePage } from '../features/stats/AdminHomePage'
 import { QueuePage } from '../features/queue/QueuePage'
 import { AccountPage } from '../features/queue/AccountPage'
 import { RepoPage } from '../features/repo/RepoPage'
+import { CallsExportPage } from '../features/stats/CallsExportPage'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -38,6 +39,7 @@ export const router = createBrowserRouter([
             { path: 'repo', element: <RepoPage /> },
       { path: 'upload', element: <UploadPage /> },
       { path: 'assign', element: <AssignPage /> },
+      { path: 'reports', element: <CallsExportPage /> },
       { index: true, element: <AdminHomePage /> },
     ],
   },
