@@ -1,49 +1,21 @@
-// M4b (Maaz): Excel export of the call log at /admin/reports.
-// One row per call, oldest first, for a date range and one or all callers.
+// M4b + M4c (Maaz): Reports page at /admin/reports.
+// M4b: Excel call log, one row per call, oldest first.
+// M4c: call history grouped by customer, printable / saved as PDF from the browser.
 // Nothing is ever overwritten in `calls`, so "promised → no answer → no answer" stays three rows.
 
 import { useEffect, useState } from 'react'
 import { Button, Card, Spinner } from '../../shared/components'
 import { karachiToday } from '../../shared/lib/dueDates'
 import { loadCallers, loadCalls } from './exportApi'
-import type { ExportCall, ExportCaller } from './exportApi'
-
-const KARACHI = 'Asia/Karachi'
-const dateFmt = new Intl.DateTimeFormat('en-GB', { timeZone: KARACHI, day: '2-digit', month: 'short', year: 'numeric' })
-const timeFmt = new Intl.DateTimeFormat('en-GB', { timeZone: KARACHI, hour: '2-digit', minute: '2-digit', hour12: true })
-const date = (iso: string) => dateFmt.format(new Date(iso))
-const time = (iso: string) => timeFmt.format(new Date(iso))
-
-const CONTACT_LABEL: Record<string, string> = {
-  customer: 'Customer',
-  guarantor: 'Guarantor',
-  whatsapp: 'WhatsApp',
-}
-
-// Plain words for every outcome in manual 5.1 (customer, guarantor and WhatsApp).
-const OUTCOME_LABEL: Record<string, string> = {
-  promised: 'Promised to pay',
-  no_answer: 'No answer',
-  blocked: 'Blocked',
-  paid: 'Says paid',
-  repo_claim: 'Repo claim',
-  other: 'Other',
-  will_pay: 'Guarantor: will pay',
-  doesnt_know_customer: "Guarantor: doesn't know customer",
-  wrong_number: 'Wrong number',
-  refused: 'Refused',
-  whatsapp_opened: 'WhatsApp opened',
-}
-
-/** Minutes from the Call tap to the saved result (estimate only; blank when Call wasn't tapped first). */
-function estMinutes(c: ExportCall): number | '' {
-  if (!c.call_started_at) return ''
-  const ms = new Date(c.logged_at).getTime() - new Date(c.call_started_at).getTime()
-  if (ms < 0) return ''
-  return Math.round(ms / 6000) / 10 // one decimal
-}
+import type { ExportCaller } from './exportApi'
+import { contactLabel, estMinutes, fmtDate, fmtTime, outcomeLabel, promisedFor } from './callLabels'
+import { CallsPdfReport, groupByCustomer } from './CallsPdfReport'
+import type { CustomerGroup } from './CallsPdfReport'
 
 const firstOfMonth = (today: string) => `${today.slice(0, 7)}-01`
+const shortDay = (d: string) => fmtDate(`${d}T12:00:00+05:00`)
+
+type Report = { groups: CustomerGroup[]; title: string; madeAt: string }
 
 export function CallsExportPage() {
   const today = karachiToday()
@@ -51,9 +23,10 @@ export function CallsExportPage() {
   const [to, setTo] = useState(today)
   const [callerId, setCallerId] = useState('') // '' = all callers
   const [callers, setCallers] = useState<ExportCaller[]>([])
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<'excel' | 'pdf' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const [report, setReport] = useState<Report | null>(null)
 
   useEffect(() => {
     loadCallers()
@@ -62,18 +35,28 @@ export function CallsExportPage() {
   }, [])
 
   const badRange = !from || !to || from > to
+  const caller = callers.find((c) => c.id === callerId)
 
-  async function download() {
-    setBusy(true)
+  async function fetchCalls(kind: 'excel' | 'pdf') {
+    setBusy(kind)
     setError(null)
     setMessage(null)
     try {
       const calls = await loadCalls(from, to, callerId || null)
-      if (calls.length === 0) {
-        setMessage('No calls were logged in this period, so there is nothing to download.')
-        return
-      }
+      if (calls.length === 0) setMessage('No calls were logged in this period.')
+      return calls
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : String(e))
+      return []
+    } finally {
+      setBusy(null)
+    }
+  }
 
+  async function downloadExcel() {
+    const calls = await fetchCalls('excel')
+    if (calls.length === 0) return
+    try {
       const header = [
         'Date',
         'Time',
@@ -89,16 +72,16 @@ export function CallsExportPage() {
         'Est. minutes',
       ]
       const body = calls.map((c) => [
-        date(c.logged_at),
-        time(c.logged_at),
+        fmtDate(c.logged_at),
+        fmtTime(c.logged_at),
         c.caller,
         c.account_no,
         c.customer_name,
         c.branch,
-        CONTACT_LABEL[c.contact_type] ?? c.contact_type,
+        contactLabel(c),
         c.phone_dialed ?? '',
-        OUTCOME_LABEL[c.outcome] ?? c.outcome,
-        c.promised_at ? `${date(c.promised_at)} ${time(c.promised_at)}` : '',
+        outcomeLabel(c),
+        promisedFor(c),
         c.note ?? '',
         estMinutes(c),
       ])
@@ -109,15 +92,22 @@ export function CallsExportPage() {
       ws['!cols'] = [12, 9, 12, 13, 24, 8, 10, 14, 22, 18, 40, 11].map((wch) => ({ wch }))
       const wb = XLSX.utils.book_new()
       XLSX.utils.book_append_sheet(wb, ws, 'Calls')
-
-      const who = callers.find((c) => c.id === callerId)?.username ?? 'all-callers'
-      XLSX.writeFile(wb, `calls_${who}_${from}_to_${to}.xlsx`)
+      XLSX.writeFile(wb, `calls_${caller?.username ?? 'all-callers'}_${from}_to_${to}.xlsx`)
       setMessage(`Downloaded ${calls.length} call${calls.length === 1 ? '' : 's'}.`)
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e))
-    } finally {
-      setBusy(false)
     }
+  }
+
+  async function showReport() {
+    setReport(null)
+    const calls = await fetchCalls('pdf')
+    if (calls.length === 0) return
+    setReport({
+      groups: groupByCustomer(calls),
+      title: `${caller ? (caller.full_name ?? caller.username) : 'All callers'} · ${shortDay(from)} to ${shortDay(to)}`,
+      madeAt: new Date().toISOString(),
+    })
   }
 
   return (
@@ -126,10 +116,10 @@ export function CallsExportPage() {
 
       <Card className="space-y-4">
         <div>
-          <p className="font-semibold text-slate-800">Call log (Excel)</p>
+          <p className="font-semibold text-slate-800">Call log</p>
           <p className="text-sm text-slate-500">
-            One row per call, oldest first. Every call stays in the log, so you can follow each customer's promises and
-            missed calls. "Est. minutes" is the time from tapping Call to saving the result, so it's only an estimate.
+            Every call stays in the log, so you can follow each customer's promises and missed calls. "Est. minutes" is
+            the time from tapping Call to saving the result, so it's only an estimate.
           </p>
         </div>
 
@@ -140,7 +130,10 @@ export function CallsExportPage() {
               type="date"
               value={from}
               max={to || undefined}
-              onChange={(e) => setFrom(e.target.value)}
+              onChange={(e) => {
+                setFrom(e.target.value)
+                setReport(null)
+              }}
               className="mt-1 block min-h-12 w-full rounded-xl border border-slate-300 px-3"
             />
           </label>
@@ -150,7 +143,10 @@ export function CallsExportPage() {
               type="date"
               value={to}
               min={from || undefined}
-              onChange={(e) => setTo(e.target.value)}
+              onChange={(e) => {
+                setTo(e.target.value)
+                setReport(null)
+              }}
               className="mt-1 block min-h-12 w-full rounded-xl border border-slate-300 px-3"
             />
           </label>
@@ -158,7 +154,10 @@ export function CallsExportPage() {
             <span className="text-slate-600">Caller</span>
             <select
               value={callerId}
-              onChange={(e) => setCallerId(e.target.value)}
+              onChange={(e) => {
+                setCallerId(e.target.value)
+                setReport(null)
+              }}
               className="mt-1 block min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3"
             >
               <option value="">All callers</option>
@@ -173,9 +172,19 @@ export function CallsExportPage() {
 
         {badRange && <p className="text-sm text-red-600">"From" must be on or before "To".</p>}
 
-        <Button onClick={() => void download()} loading={busy} disabled={badRange}>
-          Download Excel
-        </Button>
+        <div className="flex flex-wrap gap-3">
+          <Button onClick={() => void downloadExcel()} loading={busy === 'excel'} disabled={badRange || busy !== null}>
+            Download Excel (one row per call)
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => void showReport()}
+            loading={busy === 'pdf'}
+            disabled={badRange || busy !== null}
+          >
+            By customer (PDF)
+          </Button>
+        </div>
 
         {busy && (
           <p className="flex items-center gap-2 text-sm text-slate-500">
@@ -185,6 +194,8 @@ export function CallsExportPage() {
         {message && <p className="text-sm text-slate-700">{message}</p>}
         {error && <p className="text-sm text-red-600">{error}</p>}
       </Card>
+
+      {report && <CallsPdfReport groups={report.groups} title={report.title} madeAt={report.madeAt} />}
     </div>
   )
 }
