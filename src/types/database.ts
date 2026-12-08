@@ -452,6 +452,7 @@ export type Database = {
       caller_queue: {
         Row: {
           account_no: string | null
+          admin_note: string | null
           arrears: number | null
           branch: string | null
           created_at: string | null
@@ -470,6 +471,7 @@ export type Database = {
           phone: string | null
           phone2: string | null
           remaining_balance: number | null
+          repo_state: Database["public"]["Enums"]["repo_state"] | null
           updated_at: string | null
         }
         ComputedFields: never

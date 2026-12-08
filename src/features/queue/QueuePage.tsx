@@ -208,9 +208,10 @@ function QueueCard({ item, showStatus }: { item: Item; showStatus: boolean }) {
             <p className="font-semibold text-slate-800">{row.customer_name ?? 'Unknown customer'}</p>
             <p className="text-xs text-slate-500">{row.account_no}</p>
           </div>
-          <div className="flex flex-col items-end gap-1">
+                    <div className="flex flex-col items-end gap-1">
             {callbackDue && <Badge tone="blue">Callback due {formatDateTime(row.next_callback_at)}</Badge>}
             {showStatus && <Badge>{STATUS_LABELS[status]}</Badge>}
+            <RepoTag state={row.repo_state} />
           </div>
         </div>
 
@@ -251,4 +252,18 @@ function QueueCard({ item, showStatus }: { item: Item; showStatus: boolean }) {
       </Card>
     </Link>
   )
+}
+/** Repo tag on queue cards (manual section 6, Y1e). Confirmed repos never reach the queue. */
+function RepoTag({ state }: { state: string | null }) {
+  if (state === 'potential' || state === 'forwarded') {
+    return (
+      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
+        Potential repo, waiting for admin
+      </span>
+    )
+  }
+  if (state === 'rejected') {
+    return <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">Repo rejected</span>
+  }
+  return null
 }
