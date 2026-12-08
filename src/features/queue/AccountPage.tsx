@@ -6,6 +6,7 @@ import { fetchAccount, fetchRecentCalls, type Account, type Call } from './accou
 import { OUTCOME_LABELS } from './label'
 import { getPendingCall, savePendingCall, type PendingCall } from './pendingCall'
 import { useAuth } from '../../shared/lib/authContext'
+import { RepoClaimButton } from '../repo/RepoClaimButton'
 
 export function AccountPage() {
   const { accountNo = '' } = useParams()
@@ -115,7 +116,7 @@ export function AccountPage() {
             ))}
           </div>
 
-          {/* M3 (Maaz): <RepoClaimButton accountNo={accountNo} onDone={() => void load()} /> goes here (manual section 6). */}
+          <RepoClaimButton accountNo={accountNo} onDone={() => void load()} />
 
           <Card className="space-y-2">
             <p className="font-semibold text-slate-800">Recent calls</p>

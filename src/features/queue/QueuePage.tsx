@@ -2,29 +2,47 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Badge, Button, Card, EmptyState, Spinner } from '../../shared/components'
 import { formatDate, formatDateTime, formatPKR } from '../../shared/lib/format'
-import { isDueToday, karachiToday, shortDate } from '../../shared/lib/dueDates'
+import {
+  dueDay,
+  hasInstallmentThisMonth,
+  karachiToday,
+  monthStatus,
+  shortDate,
+  type MonthStatus,
+} from '../../shared/lib/dueDates'
 import { fetchQueue, type QueueRow } from './queueApi'
 import { OUTCOME_LABELS } from './label'
 import { getPendingCall } from './pendingCall'
 import { PendingCallBanner } from './PendingCallBanner'
 import { useAuth } from '../../shared/lib/authContext'
 
-// Tabs, groups and order follow manual section 6, "Queue order and tabs".
+// Tabs and order follow manual section 6, "Queue tabs" (Y1d).
+// Which status tab a customer is in comes ONLY from monthStatus() in the shared dueDates.ts.
 
-type TabKey = 'all' | 'behind' | 'due' | 'callbacks'
+type TabKey = 'callbacks' | MonthStatus
 
 const TABS: { key: TabKey; label: string; empty: string }[] = [
-  { key: 'all', label: 'All', empty: 'No accounts are assigned to you yet.' },
-  { key: 'behind', label: 'Behind', empty: 'Nobody in your list is behind.' },
-  { key: 'due', label: 'Due today', empty: 'Nobody in your list is due today.' },
   { key: 'callbacks', label: 'Callbacks', empty: 'No callbacks are due right now.' },
+  { key: 'due_today', label: 'Due today', empty: 'Nobody is due today.' },
+  { key: 'unpaid', label: 'Unpaid', empty: 'Nobody is unpaid right now.' },
+  { key: 'due_later', label: 'Due later', empty: 'Nobody is due later this month.' },
+  { key: 'paid', label: 'Paid', empty: 'Nobody has paid this month yet.' },
 ]
+const DEFAULT_TAB: TabKey = 'due_today'
 
-type Item = { row: QueueRow; group: number; dueToday: boolean; callbackDue: boolean }
+const STATUS_LABELS: Record<MonthStatus, string> = {
+  due_today: 'Due today',
+  unpaid: 'Unpaid',
+  due_later: 'Due later',
+  paid: 'Paid',
+}
+
+type Item = { row: QueueRow; status: MonthStatus; newSale: boolean; callbackDue: boolean }
 
 const arrearsOf = (r: QueueRow) => Number(r.arrears ?? 0)
 const timeOf = (iso: string | null) => (iso ? new Date(iso).getTime() : Number.MAX_SAFE_INTEGER)
 const nameOf = (r: QueueRow) => r.customer_name ?? ''
+const dueDayOf = (r: QueueRow) => dueDay(r.next_due_date) ?? 99
 
 /** A callback is due once its time has passed, until any call is logged after it. */
 function isCallbackDue(row: QueueRow, now: number) {
@@ -32,20 +50,6 @@ function isCallbackDue(row: QueueRow, now: number) {
   const callbackAt = new Date(row.next_callback_at).getTime()
   if (callbackAt > now) return false
   return !row.last_call_at || new Date(row.last_call_at).getTime() < callbackAt
-}
-
-/** Order inside each group of the All list. */
-function compareInGroup(a: QueueRow, b: QueueRow, group: number) {
-  switch (group) {
-    case 0: // callbacks due: earliest first
-      return timeOf(a.next_callback_at) - timeOf(b.next_callback_at)
-    case 1: // behind: biggest arrears first
-      return arrearsOf(b) - arrearsOf(a)
-    case 2: // due today
-      return nameOf(a).localeCompare(nameOf(b))
-    default: // everyone else: earliest due date first
-      return (a.next_due_date ?? '9999-12-31').localeCompare(b.next_due_date ?? '9999-12-31')
-  }
 }
 
 export function QueuePage() {
@@ -56,11 +60,12 @@ export function QueuePage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  // The tab is kept in the address (?tab=behind), so Back from a customer returns to the same tab.
+  // The tab is kept in the address (?tab=unpaid), so Back from a customer returns to the same tab.
+  // Unknown or old values (Y1c's "all", "behind") fall back to Due today.
   const [params, setParams] = useSearchParams()
   const tabParam = params.get('tab')
-  const tab: TabKey = TABS.some((t) => t.key === tabParam) ? (tabParam as TabKey) : 'all'
-  const selectTab = (key: TabKey) => setParams(key === 'all' ? {} : { tab: key }, { replace: true })
+  const tab: TabKey = TABS.some((t) => t.key === tabParam) ? (tabParam as TabKey) : DEFAULT_TAB
+  const selectTab = (key: TabKey) => setParams(key === DEFAULT_TAB ? {} : { tab: key }, { replace: true })
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -81,25 +86,38 @@ export function QueuePage() {
 
   const lists = useMemo(() => {
     const today = karachiToday()
-    const items: Item[] = rows.map((row) => {
-      const dueToday = isDueToday(row.next_due_date, arrearsOf(row), today)
-      const callbackDue = isCallbackDue(row, now)
-      const group = callbackDue ? 0 : arrearsOf(row) > 0 ? 1 : dueToday ? 2 : 3
-      return { row, group, dueToday, callbackDue }
-    })
+    const items: Item[] = rows.map((row) => ({
+      row,
+      status: monthStatus(row, today),
+      newSale: !hasInstallmentThisMonth(row, today),
+      callbackDue: isCallbackDue(row, now),
+    }))
+    const byStatus = (s: MonthStatus) => items.filter((i) => i.status === s)
 
-    const all = [...items].sort((a, b) => a.group - b.group || compareInGroup(a.row, b.row, a.group))
-    const behind = items
-      .filter((i) => arrearsOf(i.row) > 0)
-      .sort((a, b) => arrearsOf(b.row) - arrearsOf(a.row))
-    const due = items
-      .filter((i) => i.dueToday)
-      .sort((a, b) => arrearsOf(b.row) - arrearsOf(a.row) || nameOf(a.row).localeCompare(nameOf(b.row)))
-    const callbacks = items
-      .filter((i) => i.callbackDue)
-      .sort((a, b) => timeOf(a.row.next_callback_at) - timeOf(b.row.next_callback_at))
-
-    return { all, behind, due, callbacks } satisfies Record<TabKey, Item[]>
+    return {
+      // callback due, earliest first
+      callbacks: items
+        .filter((i) => i.callbackDue)
+        .sort((a, b) => timeOf(a.row.next_callback_at) - timeOf(b.row.next_callback_at)),
+      // behind first by biggest arrears, then the rest
+      due_today: byStatus('due_today').sort(
+        (a, b) => arrearsOf(b.row) - arrearsOf(a.row) || nameOf(a.row).localeCompare(nameOf(b.row)),
+      ),
+      // biggest arrears first, then earliest due day
+      unpaid: byStatus('unpaid').sort(
+        (a, b) => arrearsOf(b.row) - arrearsOf(a.row) || dueDayOf(a.row) - dueDayOf(b.row),
+      ),
+      // earliest due day first; new sales at the end, by first installment date
+      due_later: byStatus('due_later').sort((a, b) => {
+        if (a.newSale !== b.newSale) return a.newSale ? 1 : -1
+        if (a.newSale) {
+          return (a.row.first_installment_due ?? '9999-12-31').localeCompare(b.row.first_installment_due ?? '9999-12-31')
+        }
+        return dueDayOf(a.row) - dueDayOf(b.row)
+      }),
+      // earliest due day first
+      paid: byStatus('paid').sort((a, b) => dueDayOf(a.row) - dueDayOf(b.row)),
+    } satisfies Record<TabKey, Item[]>
   }, [rows, now])
 
   const current = TABS.find((t) => t.key === tab)!
@@ -110,7 +128,7 @@ export function QueuePage() {
       {pending && <PendingCallBanner call={pending} onDismiss={() => setPending(null)} />}
 
       {/* Tabs with counts */}
-      <div role="tablist" className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1">
+      <div role="tablist" className="grid grid-cols-5 gap-1 rounded-xl bg-slate-100 p-1">
         {TABS.map((t) => {
           const active = t.key === tab
           return (
@@ -120,21 +138,24 @@ export function QueuePage() {
               role="tab"
               aria-selected={active}
               onClick={() => selectTab(t.key)}
-              className={`rounded-lg px-1 py-2 text-center transition ${
+              className={`rounded-lg px-0.5 py-2 text-center transition ${
                 active ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-600'
               }`}
             >
               <span className="block text-lg font-bold leading-tight">{loading ? '–' : lists[t.key].length}</span>
-              <span className="block text-xs">{t.label}</span>
+              <span className="block text-[11px] leading-tight">{t.label}</span>
             </button>
           )
         })}
       </div>
 
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-slate-800">
-          {current.label} ({visible.length})
-        </h2>
+        <div>
+          <h2 className="text-lg font-semibold text-slate-800">
+            {current.label} ({visible.length})
+          </h2>
+          {!loading && !error && <p className="text-xs text-slate-500">{rows.length} customers in total</p>}
+        </div>
         <Button variant="secondary" onClick={() => void load()} disabled={loading}>
           Refresh
         </Button>
@@ -166,7 +187,7 @@ export function QueuePage() {
         <ul className="space-y-2">
           {visible.map((item) => (
             <li key={item.row.account_no ?? ''}>
-              <QueueCard item={item} />
+              <QueueCard item={item} showStatus={tab === 'callbacks'} />
             </li>
           ))}
         </ul>
@@ -175,8 +196,8 @@ export function QueuePage() {
   )
 }
 
-function QueueCard({ item }: { item: Item }) {
-  const { row, dueToday, callbackDue } = item
+function QueueCard({ item, showStatus }: { item: Item; showStatus: boolean }) {
+  const { row, status, newSale, callbackDue } = item
   const behind = arrearsOf(row) > 0
 
   return (
@@ -188,23 +209,35 @@ function QueueCard({ item }: { item: Item }) {
             <p className="text-xs text-slate-500">{row.account_no}</p>
           </div>
           <div className="flex flex-col items-end gap-1">
-            {callbackDue && <Badge tone="blue">Callback {formatDateTime(row.next_callback_at)}</Badge>}
-            {dueToday && <Badge>Due today</Badge>}
+            {callbackDue && <Badge tone="blue">Callback due {formatDateTime(row.next_callback_at)}</Badge>}
+            {showStatus && <Badge>{STATUS_LABELS[status]}</Badge>}
           </div>
         </div>
 
         <div className="flex items-center justify-between text-sm">
-          {behind ? (
+          {newSale ? (
+            <>
+              <span className="font-semibold text-slate-700">New sale</span>
+              <span className="text-slate-500">
+                {row.first_installment_due ? `First installment on ${shortDate(row.first_installment_due)}` : ''}
+              </span>
+            </>
+          ) : behind ? (
             <>
               <span className="font-semibold text-red-600">Behind {formatPKR(row.arrears)}</span>
               <span className="text-slate-500">
                 {row.next_due_date ? `Unpaid since ${shortDate(row.next_due_date)}` : ''}
               </span>
             </>
+          ) : status === 'paid' ? (
+            <>
+              <span className="font-semibold text-emerald-700">Paid this month</span>
+              <span className="text-slate-500">Next due {formatDate(row.next_due_date)}</span>
+            </>
           ) : (
             <>
-              <span className="font-semibold text-emerald-700">Up to date</span>
-              <span className="text-slate-500">Next due {formatDate(row.next_due_date)}</span>
+              <span className="font-semibold text-slate-700">Installment {formatPKR(row.installment_amount)}</span>
+              <span className="text-slate-500">Due {formatDate(row.next_due_date)}</span>
             </>
           )}
         </div>
