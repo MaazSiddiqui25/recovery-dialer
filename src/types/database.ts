@@ -249,12 +249,66 @@ export type Database = {
         }
         Relationships: []
       }
+      repo_events: {
+        Row: {
+          account_no: string
+          actor_id: string
+          created_at: string
+          event: string
+          id: number
+          note: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          account_no: string
+          actor_id: string
+          created_at?: string
+          event: string
+          id?: never
+          note?: string | null
+        }
+        Update: {
+          account_no?: string
+          actor_id?: string
+          created_at?: string
+          event?: string
+          id?: never
+          note?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "repo_events_account_no_fkey"
+            columns: ["account_no"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["account_no"]
+          },
+          {
+            foreignKeyName: "repo_events_account_no_fkey"
+            columns: ["account_no"]
+            isOneToOne: false
+            referencedRelation: "caller_queue"
+            referencedColumns: ["account_no"]
+          },
+          {
+            foreignKeyName: "repo_events_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       repo_status: {
         Row: {
           account_no: string
+          admin_note: string | null
           confirmed_at: string | null
           confirmed_by: string | null
+          forwarded_at: string | null
           note: string | null
+          rejected_at: string | null
+          rejected_by: string | null
           set_at: string
           set_by: string | null
           state: Database["public"]["Enums"]["repo_state"]
@@ -263,9 +317,13 @@ export type Database = {
         ComputedFields: never
         Insert: {
           account_no: string
+          admin_note?: string | null
           confirmed_at?: string | null
           confirmed_by?: string | null
+          forwarded_at?: string | null
           note?: string | null
+          rejected_at?: string | null
+          rejected_by?: string | null
           set_at?: string
           set_by?: string | null
           state: Database["public"]["Enums"]["repo_state"]
@@ -273,9 +331,13 @@ export type Database = {
         }
         Update: {
           account_no?: string
+          admin_note?: string | null
           confirmed_at?: string | null
           confirmed_by?: string | null
+          forwarded_at?: string | null
           note?: string | null
+          rejected_at?: string | null
+          rejected_by?: string | null
           set_at?: string
           set_by?: string | null
           state?: Database["public"]["Enums"]["repo_state"]
@@ -299,6 +361,13 @@ export type Database = {
           {
             foreignKeyName: "repo_status_confirmed_by_fkey"
             columns: ["confirmed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "repo_status_rejected_by_fkey"
+            columns: ["rejected_by"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -392,8 +461,24 @@ export type Database = {
       }
     }
     Functions: {
+      add_repo: {
+        Args: { p_account_no: string; p_note: string }
+        Returns: Json
+      }
       assign_accounts: {
         Args: { p_account_nos: string[]; p_caller_id: string }
+        Returns: Json
+      }
+      claim_repo: {
+        Args: { p_account_no: string; p_reason: string }
+        Returns: Json
+      }
+      confirm_repo: {
+        Args: { p_account_no: string; p_note?: string }
+        Returns: Json
+      }
+      forward_repo: {
+        Args: { p_account_no: string; p_note?: string }
         Returns: Json
       }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
@@ -402,6 +487,10 @@ export type Database = {
         Returns: Json
       }
       normalize_phone: { Args: { p_raw: string }; Returns: string }
+      reject_repo: {
+        Args: { p_account_no: string; p_reason: string }
+        Returns: Json
+      }
       set_caller_active: {
         Args: { p_active: boolean; p_caller_id: string }
         Returns: Json
@@ -410,7 +499,7 @@ export type Database = {
     }
     Enums: {
       contact_type: "customer" | "guarantor" | "whatsapp"
-      repo_state: "potential" | "confirmed"
+      repo_state: "potential" | "confirmed" | "forwarded" | "rejected"
       user_role: "admin" | "caller"
     }
     CompositeTypes: {
@@ -543,7 +632,7 @@ export const Constants = {
   public: {
     Enums: {
       contact_type: ["customer", "guarantor", "whatsapp"],
-      repo_state: ["potential", "confirmed"],
+      repo_state: ["potential", "confirmed", "forwarded", "rejected"],
       user_role: ["admin", "caller"],
     },
   },
