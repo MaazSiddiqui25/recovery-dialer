@@ -5,6 +5,7 @@ import { formatDate, formatDateTime, formatPKR } from '../../shared/lib/format'
 import { fetchAccount, fetchRecentCalls, type Account, type Call } from './accountApi'
 import { OUTCOME_LABELS } from './label'
 import { getPendingCall, savePendingCall, type PendingCall } from './pendingCall'
+import { useAuth } from '../../shared/lib/authContext'
 
 export function AccountPage() {
   const { accountNo = '' } = useParams()
@@ -12,7 +13,9 @@ export function AccountPage() {
   const [calls, setCalls] = useState<Call[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [pending, setPending] = useState<PendingCall | null>(() => getPendingCall())
+  const { session } = useAuth()
+  const userId = session?.user.id ?? null
+  const [pending, setPending] = useState<PendingCall | null>(() => getPendingCall(userId))
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -34,7 +37,9 @@ export function AccountPage() {
 
   // Save the pending call BEFORE the dialer opens (the tel: link opens it right after).
   function startCall(phone: string) {
+        if (!userId) return
     const call: PendingCall = {
+      userId,
       accountNo,
       customerName: account?.customer_name ?? null,
       phoneDialed: phone,

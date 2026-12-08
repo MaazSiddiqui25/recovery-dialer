@@ -1,8 +1,11 @@
 // The call a caller started but hasn't logged yet. Kept in the phone's
 // storage (localStorage). Y2 uses callStartedAt for the approx call time.
+// Per caller (manual section 6, changed 2026-12-07): saved with the caller's
+// userId, returned only to that caller, cleared on sign out.
 const KEY = 'recovery-dialer:pending-call'
 
 export type PendingCall = {
+  userId: string // logged-in user who tapped Call
   accountNo: string
   customerName: string | null
   phoneDialed: string
@@ -17,15 +20,23 @@ export function savePendingCall(call: PendingCall) {
   }
 }
 
-export function getPendingCall(): PendingCall | null {
+/** The pending call, but only if it belongs to this user. Old entries without userId never match. */
+export function getPendingCall(userId: string | null | undefined): PendingCall | null {
+  if (!userId) return null
   try {
     const raw = localStorage.getItem(KEY)
     if (!raw) return null
     const v = JSON.parse(raw) as Partial<PendingCall>
-    if (typeof v.accountNo !== 'string' || typeof v.phoneDialed !== 'string' || typeof v.callStartedAt !== 'string') {
+    if (
+      v.userId !== userId ||
+      typeof v.accountNo !== 'string' ||
+      typeof v.phoneDialed !== 'string' ||
+      typeof v.callStartedAt !== 'string'
+    ) {
       return null
     }
     return {
+      userId: v.userId,
       accountNo: v.accountNo,
       customerName: v.customerName ?? null,
       phoneDialed: v.phoneDialed,

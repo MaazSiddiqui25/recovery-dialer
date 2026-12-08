@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '../shared/lib/supabase'
 import { AuthContext, usernameToEmail, type Profile } from '../shared/lib/authContext'
+import { clearPendingCall } from '../features/queue/pendingCall'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
@@ -14,7 +15,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(data.session)
       if (!data.session) setLoading(false)
     })
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, newSession) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, newSession) => {
+      // A pending call belongs to one caller: forget it when they sign out (manual section 6).
+      if (event === 'SIGNED_OUT') clearPendingCall()
       setSession(newSession)
       if (!newSession) {
         setProfile(null)
@@ -55,6 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function signOut() {
+    clearPendingCall()
     await supabase.auth.signOut()
   }
 
