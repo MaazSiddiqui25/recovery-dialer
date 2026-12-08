@@ -2,6 +2,7 @@
 // Filter the list, tick accounts, pick a caller, press Assign.
 
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { Badge, Button, Card, EmptyState, Spinner } from '../../shared/components'
 import {
   assignAccounts,
@@ -19,15 +20,23 @@ import {
   isDueOn,
   isPaidThisMonth,
   karachiToday,
+  monthStatus,
   ordinal,
   shortDate,
 } from '../../shared/lib/dueDates'
 import { AddCallerForm } from './AddCallerForm'
 
 type OwnerFilter = 'all' | 'unassigned' | string // string = a caller id
-type StatusFilter = 'all' | 'behind' | 'due_on' | 'paid' | 'unpaid'
+// URL ?status= values (manual 5.1 / 5.9). due_today / unpaid / due_later / paid follow monthStatus,
+// the same rule as the callers' tabs; new sales are kept apart; not_paid = everyone due this month who hasn't paid.
+const STATUSES = ['all', 'behind', 'due_today', 'unpaid', 'due_later', 'paid', 'new_sales', 'not_paid', 'due_on'] as const
+type StatusFilter = (typeof STATUSES)[number]
 
-/** Unpaid this month: has an installment this month that is not paid yet (includes customers behind). */
+function parseStatus(v: string | null): StatusFilter {
+  return (STATUSES as readonly string[]).includes(v ?? '') ? (v as StatusFilter) : 'all'
+}
+
+/** Not paid yet: has an installment this month that is not paid yet (includes customers behind). */
 function isUnpaidThisMonth(a: AccountRow, today: string): boolean {
   return hasInstallmentThisMonth(a, today) && !isPaidThisMonth(a, today)
 }
@@ -51,8 +60,10 @@ export function AssignPage() {
   // filters
   const [search, setSearch] = useState('')
   const [branch, setBranch] = useState('all')
-  const [owner, setOwner] = useState<OwnerFilter>('all')
-  const [status, setStatus] = useState<StatusFilter>('all')
+  // status and caller filters live in the URL (?status=…&owner=unassigned|<username>), so dashboard links work
+  const [searchParams, setSearchParams] = useSearchParams()
+  const status = parseStatus(searchParams.get('status'))
+  const ownerParam = searchParams.get('owner')
   const today = karachiToday()
   const [dueDate, setDueDate] = useState(today)
 
@@ -77,6 +88,30 @@ export function AssignPage() {
   }, [])
 
   const callerById = useMemo(() => new Map(callers.map((c) => [c.id, c])), [callers])
+  const owner: OwnerFilter =
+    ownerParam === 'unassigned'
+      ? 'unassigned'
+      : (callers.find((c) => c.username === ownerParam)?.id ?? 'all')
+
+  function updateParams(changes: Record<string, string | null>) {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        for (const [k, v] of Object.entries(changes)) {
+          if (v === null) next.delete(k)
+          else next.set(k, v)
+        }
+        return next
+      },
+      { replace: true },
+    )
+  }
+  function setStatus(s: StatusFilter) {
+    updateParams({ status: s === 'all' ? null : s })
+  }
+  function setOwner(o: OwnerFilter) {
+    updateParams({ owner: o === 'all' ? null : o === 'unassigned' ? 'unassigned' : (callerById.get(o)?.username ?? null) })
+  }
   const activeCallers = callers.filter((c) => c.active)
   const branches = useMemo(
     () => [...new Set(accounts.map((a) => a.branch).filter((b): b is string => !!b))].sort(),
@@ -104,7 +139,10 @@ export function AssignPage() {
     if (s === 'behind') return a.arrears > 0
     if (s === 'due_on') return isDueOn(a.next_due_date, a.arrears, dueDate)
     if (s === 'paid') return isPaidThisMonth(a, today)
-    if (s === 'unpaid') return isUnpaidThisMonth(a, today)
+    if (s === 'not_paid') return isUnpaidThisMonth(a, today)
+    if (s === 'new_sales') return startsLater(a, today)
+    if (s === 'due_today' || s === 'unpaid' || s === 'due_later')
+      return !startsLater(a, today) && monthStatus(a, today) === s
     return true
   }
 
@@ -118,9 +156,12 @@ export function AssignPage() {
       behind: scope.filter((a) => a.arrears > 0).length,
       due_on: scope.filter((a) => isDueOn(a.next_due_date, a.arrears, dueDate)).length,
       paid: scope.filter((a) => isPaidThisMonth(a, today)).length,
-      unpaid: scope.filter((a) => isUnpaidThisMonth(a, today)).length,
-      later: scope.filter((a) => startsLater(a, today)).length,
-    } as Record<StatusFilter | 'later', number>
+      not_paid: scope.filter((a) => isUnpaidThisMonth(a, today)).length,
+      new_sales: scope.filter((a) => startsLater(a, today)).length,
+      due_today: scope.filter((a) => matchesStatus(a, 'due_today')).length,
+      unpaid: scope.filter((a) => matchesStatus(a, 'unpaid')).length,
+      due_later: scope.filter((a) => matchesStatus(a, 'due_later')).length,
+    } as Record<StatusFilter, number>
   }, [accounts, branch, owner, dueDate, today])
 
   const counts = useMemo(() => {
@@ -287,26 +328,26 @@ export function AssignPage() {
         </div>
         <div className="grid grid-cols-3 gap-2 text-center">
           <button type="button" onClick={() => setStatus('all')} className="rounded-xl bg-slate-50 p-2">
-            <div className="text-2xl font-bold text-slate-800">{statusCounts.paid + statusCounts.unpaid}</div>
+            <div className="text-2xl font-bold text-slate-800">{statusCounts.paid + statusCounts.not_paid}</div>
             <div className="text-xs text-slate-600">due this month</div>
           </button>
           <button type="button" onClick={() => setStatus('paid')} className="rounded-xl bg-emerald-50 p-2">
             <div className="text-2xl font-bold text-emerald-700">{statusCounts.paid}</div>
             <div className="text-xs text-emerald-800">
               paid
-              {statusCounts.paid + statusCounts.unpaid > 0 &&
-                ` (${Math.round((statusCounts.paid * 100) / (statusCounts.paid + statusCounts.unpaid))}%)`}
+              {statusCounts.paid + statusCounts.not_paid > 0 &&
+                ` (${Math.round((statusCounts.paid * 100) / (statusCounts.paid + statusCounts.not_paid))}%)`}
             </div>
           </button>
-          <button type="button" onClick={() => setStatus('unpaid')} className="rounded-xl bg-red-50 p-2">
-            <div className="text-2xl font-bold text-red-700">{statusCounts.unpaid}</div>
+          <button type="button" onClick={() => setStatus('not_paid')} className="rounded-xl bg-red-50 p-2">
+            <div className="text-2xl font-bold text-red-700">{statusCounts.not_paid}</div>
             <div className="text-xs text-red-800">not paid yet</div>
           </button>
         </div>
-        {statusCounts.later > 0 && (
-          <p className="text-xs text-slate-500">
-            {statusCounts.later} new sale{statusCounts.later === 1 ? '' : 's'} start paying next month (not counted).
-          </p>
+        {statusCounts.new_sales > 0 && (
+          <button type="button" onClick={() => setStatus('new_sales')} className="text-left text-xs text-slate-500 underline">
+            {statusCounts.new_sales} new sale{statusCounts.new_sales === 1 ? '' : 's'} start paying next month (not counted).
+          </button>
         )}
       </Card>
 
@@ -340,8 +381,12 @@ export function AssignPage() {
             [
               ['all', 'All customers'],
               ['behind', 'Behind on payments'],
+              ['due_today', 'Due today'],
+              ['unpaid', 'Unpaid'],
+              ['due_later', 'Due later'],
               ['paid', 'Paid this month'],
-              ['unpaid', 'Unpaid this month'],
+              ['new_sales', 'New sales'],
+              ['not_paid', 'Not paid yet'],
               ['due_on', 'Due on a date'],
             ] as const
           ).map(([value, label]) => (
@@ -401,7 +446,11 @@ export function AssignPage() {
             {status === 'due_on' && ` due on ${shortDate(dueDate)}`}
             {status === 'behind' && ' behind on payments'}
             {status === 'paid' && ' paid this month'}
-            {status === 'unpaid' && ' not paid this month'}
+            {status === 'not_paid' && ' not paid yet this month'}
+            {status === 'due_today' && ' due today'}
+            {status === 'unpaid' && ' unpaid (behind or due day passed)'}
+            {status === 'due_later' && ' due later this month'}
+            {status === 'new_sales' && ' new sales (first installment next month)'}
           </p>
           <p className="text-sm text-slate-500">
             Total arrears {money(filtered.reduce((sum, a) => sum + a.arrears, 0))}
