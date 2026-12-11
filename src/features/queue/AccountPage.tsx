@@ -4,7 +4,8 @@ import { Badge, Button, Card, EmptyState, Spinner } from '../../shared/component
 import { formatDate, formatDateTime, formatPKR } from '../../shared/lib/format'
 import { fetchAccount, fetchRecentCalls, type Account, type Call } from './accountApi'
 import { OUTCOME_LABELS } from './label'
-import { getPendingCall, savePendingCall, type PendingCall } from './pendingCall'
+import { clearPendingCall, getPendingCall, savePendingCall, type PendingCall } from './pendingCall'
+import { OutcomePanel } from '../outcomes/OutcomePanel'
 import { useAuth } from '../../shared/lib/authContext'
 import { RepoClaimButton } from '../repo/RepoClaimButton'
 
@@ -96,10 +97,17 @@ export function AccountPage() {
             {account.oms_comment && <p className="rounded-lg bg-slate-50 p-2 text-sm text-slate-600">{account.oms_comment}</p>}
           </Card>
 
-          {pendingHere && (
-            <Card className="border-l-4 border-amber-500 bg-amber-50 text-sm text-amber-900">
-              Called {pendingHere.phoneDialed} at {formatDateTime(pendingHere.callStartedAt)}. Logging the outcome comes in the next update.
-            </Card>
+                    {pendingHere && userId && (
+            <OutcomePanel
+              accountNo={accountNo}
+              callerId={userId}
+              call={pendingHere}
+              onSaved={() => {
+                clearPendingCall()
+                setPending(null)
+                void load()
+              }}
+            />
           )}
 
           <div className="space-y-2">
