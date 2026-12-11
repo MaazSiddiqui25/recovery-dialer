@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { Badge, Button, Card, EmptyState, Spinner } from '../../shared/components'
-import { formatDate, formatDateTime, formatPKR } from '../../shared/lib/format'
-import { fetchAccount, fetchRecentCalls, type Account, type Call } from './accountApi'
-import { OUTCOME_LABELS } from './label'
+import { Button, Card, EmptyState, Spinner } from '../../shared/components'
+import { formatDate, formatPKR } from '../../shared/lib/format'
+import { fetchAccount, type Account } from './accountApi'
+import { CallHistory } from './CallHistory'
 import { clearPendingCall, getPendingCall, savePendingCall, type PendingCall } from './pendingCall'
 import { OutcomePanel } from '../outcomes/OutcomePanel'
 import { useAuth } from '../../shared/lib/authContext'
@@ -12,20 +12,19 @@ import { RepoClaimButton } from '../repo/RepoClaimButton'
 export function AccountPage() {
   const { accountNo = '' } = useParams()
   const [account, setAccount] = useState<Account | null>(null)
-  const [calls, setCalls] = useState<Call[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const { session } = useAuth()
   const userId = session?.user.id ?? null
   const [pending, setPending] = useState<PendingCall | null>(() => getPendingCall(userId))
+  // Bumped after a new call (outcome or repo claim) so the call history reloads.
+  const [historyKey, setHistoryKey] = useState(0)
 
   const load = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
-      const [acc, recent] = await Promise.all([fetchAccount(accountNo), fetchRecentCalls(accountNo)])
-      setAccount(acc)
-      setCalls(recent)
+      setAccount(await fetchAccount(accountNo))
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load this customer.')
     } finally {
@@ -39,7 +38,7 @@ export function AccountPage() {
 
   // Save the pending call BEFORE the dialer opens (the tel: link opens it right after).
   function startCall(phone: string) {
-        if (!userId) return
+    if (!userId) return
     const call: PendingCall = {
       userId,
       accountNo,
@@ -97,7 +96,7 @@ export function AccountPage() {
             {account.oms_comment && <p className="rounded-lg bg-slate-50 p-2 text-sm text-slate-600">{account.oms_comment}</p>}
           </Card>
 
-                    {pendingHere && userId && (
+          {pendingHere && userId && (
             <OutcomePanel
               accountNo={accountNo}
               callerId={userId}
@@ -105,7 +104,7 @@ export function AccountPage() {
               onSaved={() => {
                 clearPendingCall()
                 setPending(null)
-                void load()
+                setHistoryKey((k) => k + 1)
               }}
             />
           )}
@@ -124,21 +123,15 @@ export function AccountPage() {
             ))}
           </div>
 
-          <RepoClaimButton accountNo={accountNo} onDone={() => void load()} />
+          <RepoClaimButton
+            accountNo={accountNo}
+            onDone={() => {
+              void load()
+              setHistoryKey((k) => k + 1)
+            }}
+          />
 
-          <Card className="space-y-2">
-            <p className="font-semibold text-slate-800">Recent calls</p>
-            {calls.length === 0 && <p className="text-sm text-slate-500">No calls logged yet.</p>}
-            {calls.map((c) => (
-              <div key={c.id} className="flex items-start justify-between gap-2 border-t border-slate-100 pt-2 text-sm">
-                <div>
-                  <Badge>{OUTCOME_LABELS[c.outcome] ?? c.outcome}</Badge>
-                  {c.note && <p className="mt-1 text-slate-600">{c.note}</p>}
-                </div>
-                <span className="shrink-0 text-xs text-slate-500">{formatDateTime(c.logged_at)}</span>
-              </div>
-            ))}
-          </Card>
+          <CallHistory accountNo={accountNo} currentUserId={userId} refreshKey={historyKey} />
         </>
       )}
     </div>
