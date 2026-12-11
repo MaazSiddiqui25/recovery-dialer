@@ -99,19 +99,20 @@ export function isPaidThisMonth(a: DueAccount, today = karachiToday()): boolean 
  * 1. no installment this month (new sale)                       -> due_later
  * 2. paid this month                                            -> paid
  * 3. due today (isDueToday, includes behind customers due today) -> due_today
- * 4. behind, or this month's due day is already past             -> unpaid
- * 5. otherwise (due day later this month, or no due date)        -> due_later
+ * 4. this month's due day is already past                       -> unpaid
+ * 5. otherwise (due day later this month)                        -> due_later
+ * M2h: being behind (arrears > 0) no longer makes a customer unpaid by itself. A behind customer
+ * whose due day is later this month is due_later, the same as OMS's installments list (OMS counts
+ * this month's installment as unpaid only once its date has passed). Without a next_due_date the
+ * date can't be checked, so then arrears > 0 -> unpaid, otherwise due_later.
  */
 export function monthStatus(a: DueAccount, today = karachiToday()): MonthStatus {
   const arrears = a.arrears ?? 0
   if (!hasInstallmentThisMonth(a, today)) return 'due_later'
   if (isPaidThisMonth(a, today)) return 'paid'
   if (isDueToday(a.next_due_date, arrears, today)) return 'due_today'
-  if (arrears > 0) return 'unpaid'
   const day = dueDay(a.next_due_date)
-  if (day !== null) {
-    const [y, m, d] = today.split('-').map(Number)
-    if (Math.min(day, daysInMonth(y, m)) < d) return 'unpaid'
-  }
-  return 'due_later'
+  if (day === null) return arrears > 0 ? 'unpaid' : 'due_later'
+  const [y, m, d] = today.split('-').map(Number)
+  return Math.min(day, daysInMonth(y, m)) < d ? 'unpaid' : 'due_later'
 }
