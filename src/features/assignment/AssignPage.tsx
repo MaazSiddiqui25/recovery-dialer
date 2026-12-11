@@ -448,7 +448,7 @@ export function AssignPage() {
             {status === 'paid' && ' paid this month'}
             {status === 'not_paid' && ' not paid yet this month'}
             {status === 'due_today' && ' due today'}
-            {status === 'unpaid' && ' unpaid (behind or due day passed)'}
+                        {status === 'unpaid' && ' unpaid (due day passed)'}
             {status === 'due_later' && ' due later this month'}
             {status === 'new_sales' && ' new sales (first installment next month)'}
           </p>
