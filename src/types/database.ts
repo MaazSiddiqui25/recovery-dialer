@@ -39,6 +39,58 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_snapshots: {
+        Row: {
+          account_no: string
+          arrears: number | null
+          caller_id: string | null
+          created_at: string
+          is_active: boolean
+          next_due_date: string | null
+          remaining_balance: number | null
+          snapshot_date: string
+          upload_id: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          account_no: string
+          arrears?: number | null
+          caller_id?: string | null
+          created_at?: string
+          is_active: boolean
+          next_due_date?: string | null
+          remaining_balance?: number | null
+          snapshot_date: string
+          upload_id?: number | null
+        }
+        Update: {
+          account_no?: string
+          arrears?: number | null
+          caller_id?: string | null
+          created_at?: string
+          is_active?: boolean
+          next_due_date?: string | null
+          remaining_balance?: number | null
+          snapshot_date?: string
+          upload_id?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_snapshots_caller_id_fkey"
+            columns: ["caller_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "account_snapshots_upload_id_fkey"
+            columns: ["upload_id"]
+            isOneToOne: false
+            referencedRelation: "uploads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       accounts: {
         Row: {
           account_no: string
@@ -487,6 +539,10 @@ export type Database = {
       }
     }
     Functions: {
+      add_history_snapshot: {
+        Args: { p_file_name: string; p_rows: Json; p_snapshot_date: string }
+        Returns: Json
+      }
       add_repo: {
         Args: { p_account_no: string; p_note: string }
         Returns: Json
@@ -505,6 +561,35 @@ export type Database = {
           last_call_at: string
           last_seen_at: string
           promises_today: number
+          username: string
+        }[]
+      }
+      caller_stats: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          accounts_paid_in: number
+          active: boolean
+          amount_recovered: number
+          call_minutes_avg: number
+          call_minutes_total: number
+          caller_id: string
+          calls_made: number
+          calls_over_30: number
+          customers_called: number
+          full_name: string
+          history_from: string
+          history_to: string
+          picked_up: number
+          promises_broken: number
+          promises_kept: number
+          promises_made: number
+          promises_pending: number
+          promises_replaced: number
+          repo_claimed: number
+          repo_confirmed: number
+          repo_rejected: number
+          repo_waiting: number
+          timed_calls: number
           username: string
         }[]
       }
