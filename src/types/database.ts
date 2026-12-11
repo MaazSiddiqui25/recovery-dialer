@@ -39,6 +39,58 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_snapshots: {
+        Row: {
+          account_no: string
+          arrears: number | null
+          caller_id: string | null
+          created_at: string
+          is_active: boolean
+          next_due_date: string | null
+          remaining_balance: number | null
+          snapshot_date: string
+          upload_id: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          account_no: string
+          arrears?: number | null
+          caller_id?: string | null
+          created_at?: string
+          is_active: boolean
+          next_due_date?: string | null
+          remaining_balance?: number | null
+          snapshot_date: string
+          upload_id?: number | null
+        }
+        Update: {
+          account_no?: string
+          arrears?: number | null
+          caller_id?: string | null
+          created_at?: string
+          is_active?: boolean
+          next_due_date?: string | null
+          remaining_balance?: number | null
+          snapshot_date?: string
+          upload_id?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_snapshots_caller_id_fkey"
+            columns: ["caller_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "account_snapshots_upload_id_fkey"
+            columns: ["upload_id"]
+            isOneToOne: false
+            referencedRelation: "uploads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       accounts: {
         Row: {
           account_no: string
@@ -487,6 +539,10 @@ export type Database = {
       }
     }
     Functions: {
+      add_history_snapshot: {
+        Args: { p_file_name: string; p_rows: Json; p_snapshot_date: string }
+        Returns: Json
+      }
       add_repo: {
         Args: { p_account_no: string; p_note: string }
         Returns: Json
