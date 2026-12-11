@@ -9,4 +9,5 @@ export const adminNav: NavItem[] = [
   { to: '/admin/assign', label: 'Assign' },
     { to: '/admin/repo', label: 'Repo' },
     { to: '/admin/reports', label: 'Reports' },
+    { to: '/admin/stats', label: 'Stats' },
 ]

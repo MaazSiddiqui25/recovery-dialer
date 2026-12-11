@@ -564,6 +564,35 @@ export type Database = {
           username: string
         }[]
       }
+      caller_stats: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          accounts_paid_in: number
+          active: boolean
+          amount_recovered: number
+          call_minutes_avg: number
+          call_minutes_total: number
+          caller_id: string
+          calls_made: number
+          calls_over_30: number
+          customers_called: number
+          full_name: string
+          history_from: string
+          history_to: string
+          picked_up: number
+          promises_broken: number
+          promises_kept: number
+          promises_made: number
+          promises_pending: number
+          promises_replaced: number
+          repo_claimed: number
+          repo_confirmed: number
+          repo_rejected: number
+          repo_waiting: number
+          timed_calls: number
+          username: string
+        }[]
+      }
       claim_repo: {
         Args: { p_account_no: string; p_reason: string }
         Returns: Json
