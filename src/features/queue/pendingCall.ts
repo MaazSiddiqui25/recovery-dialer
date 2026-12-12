@@ -10,6 +10,8 @@ export type PendingCall = {
   customerName: string | null
   phoneDialed: string
   callStartedAt: string // ISO timestamp, when Call was tapped
+  guarantorId?: number | null // Y3b: set when the call is to a guarantor, not the customer
+  guarantorName?: string | null
 }
 
 export function savePendingCall(call: PendingCall) {
@@ -41,6 +43,8 @@ export function getPendingCall(userId: string | null | undefined): PendingCall |
       customerName: v.customerName ?? null,
       phoneDialed: v.phoneDialed,
       callStartedAt: v.callStartedAt,
+      guarantorId: typeof v.guarantorId === 'number' ? v.guarantorId : null,
+      guarantorName: v.guarantorName ?? null,
     }
   } catch {
     return null

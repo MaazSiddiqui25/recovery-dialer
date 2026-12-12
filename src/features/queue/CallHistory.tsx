@@ -77,6 +77,7 @@ export function CallHistory({
               <p className="text-xs text-slate-500">
                 {c.caller_id === currentUserId ? 'You' : 'Earlier caller'} ·{' '}
                 {CONTACT_LABELS[c.contact_type] ?? c.contact_type}
+                     {c.contact_type === 'guarantor' && c.phone_dialed ? ` ${c.phone_dialed}` : ''}
                 {c.promised_at && (
                   <span className="font-medium text-slate-700"> · Promised for {formatDateTime(c.promised_at)}</span>
                 )}
