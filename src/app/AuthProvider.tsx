@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 import { supabase } from '../shared/lib/supabase'
 import { AuthContext, usernameToEmail, type Profile } from '../shared/lib/authContext'
 import { clearPendingCall } from '../features/queue/pendingCall'
+import { forgetReminders } from '../features/callbacks/push'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
@@ -59,6 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function signOut() {
     clearPendingCall()
+        await forgetReminders() // Y4a: this phone stops getting this caller's callback reminders
     await supabase.auth.signOut()
   }
 
