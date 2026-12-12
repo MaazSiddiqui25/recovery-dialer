@@ -9,6 +9,9 @@ import { OutcomePanel } from '../outcomes/OutcomePanel'
 import { useAuth } from '../../shared/lib/authContext'
 import { RepoClaimButton } from '../repo/RepoClaimButton'
 import { PhoneNumbers } from '../contacts/PhoneNumbers'
+import { Guarantors } from '../contacts/Guarantors'
+import { GuarantorOutcomePanel } from '../contacts/GuarantorOutcomePanel'
+import type { Guarantor } from '../contacts/guarantorsApi'
 
 export function AccountPage() {
   const { accountNo = '' } = useParams()
@@ -38,7 +41,7 @@ export function AccountPage() {
   }, [load])
 
   // Save the pending call BEFORE the dialer opens (the tel: link opens it right after).
-  function startCall(phone: string) {
+  function startCall(phone: string, guarantor?: Guarantor) {
     if (!userId) return
     const call: PendingCall = {
       userId,
@@ -46,13 +49,20 @@ export function AccountPage() {
       customerName: account?.customer_name ?? null,
       phoneDialed: phone,
       callStartedAt: new Date().toISOString(),
+      guarantorId: guarantor?.id ?? null,
+      guarantorName: guarantor?.name ?? null,
     }
     savePendingCall(call)
     setPending(call)
   }
 
- 
   const pendingHere = pending?.accountNo === accountNo ? pending : null
+
+  function afterOutcome() {
+    clearPendingCall()
+    setPending(null)
+    setHistoryKey((k) => k + 1)
+  }
 
   return (
     <div className="space-y-4">
@@ -97,20 +107,27 @@ export function AccountPage() {
             {account.oms_comment && <p className="rounded-lg bg-slate-50 p-2 text-sm text-slate-600">{account.oms_comment}</p>}
           </Card>
 
-          {pendingHere && userId && (
+          {pendingHere && userId && pendingHere.guarantorId == null && (
             <OutcomePanel
               accountNo={accountNo}
               callerId={userId}
               call={pendingHere}
-              onSaved={() => {
-                clearPendingCall()
-                setPending(null)
-                setHistoryKey((k) => k + 1)
-              }}
+              onSaved={afterOutcome}
             />
           )}
 
-                   <PhoneNumbers accountNo={accountNo} omsPhones={[account.phone, account.phone2]} onCall={startCall} />
+          {pendingHere && userId && pendingHere.guarantorId != null && (
+            <GuarantorOutcomePanel
+              accountNo={accountNo}
+              callerId={userId}
+              call={{ ...pendingHere, guarantorId: pendingHere.guarantorId, guarantorName: pendingHere.guarantorName ?? null }}
+              onSaved={afterOutcome}
+            />
+          )}
+
+          <PhoneNumbers accountNo={accountNo} omsPhones={[account.phone, account.phone2]} onCall={startCall} />
+
+          <Guarantors accountNo={accountNo} onCall={startCall} />
 
           <RepoClaimButton
             accountNo={accountNo}

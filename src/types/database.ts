@@ -373,6 +373,7 @@ export type Database = {
           call_started_at: string | null
           caller_id: string
           contact_type: Database["public"]["Enums"]["contact_type"]
+          guarantor_id: number | null
           id: number
           logged_at: string
           note: string | null
@@ -386,6 +387,7 @@ export type Database = {
           call_started_at?: string | null
           caller_id: string
           contact_type: Database["public"]["Enums"]["contact_type"]
+          guarantor_id?: number | null
           id?: never
           logged_at?: string
           note?: string | null
@@ -398,6 +400,7 @@ export type Database = {
           call_started_at?: string | null
           caller_id?: string
           contact_type?: Database["public"]["Enums"]["contact_type"]
+          guarantor_id?: number | null
           id?: never
           logged_at?: string
           note?: string | null
@@ -425,6 +428,157 @@ export type Database = {
             columns: ["caller_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calls_guarantor_fkey"
+            columns: ["guarantor_id", "account_no"]
+            isOneToOne: false
+            referencedRelation: "guarantors"
+            referencedColumns: ["id", "account_no"]
+          },
+        ]
+      }
+      guarantors: {
+        Row: {
+          account_no: string
+          active: boolean
+          added_at: string
+          added_by: string
+          id: number
+          name: string
+          phone: string
+          relation: string
+          relation_note: string | null
+          updated_at: string | null
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          account_no: string
+          active?: boolean
+          added_at?: string
+          added_by: string
+          id?: never
+          name: string
+          phone: string
+          relation: string
+          relation_note?: string | null
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Update: {
+          account_no?: string
+          active?: boolean
+          added_at?: string
+          added_by?: string
+          id?: never
+          name?: string
+          phone?: string
+          relation?: string
+          relation_note?: string | null
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "guarantors_account_no_fkey"
+            columns: ["account_no"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["account_no"]
+          },
+          {
+            foreignKeyName: "guarantors_account_no_fkey"
+            columns: ["account_no"]
+            isOneToOne: false
+            referencedRelation: "caller_queue"
+            referencedColumns: ["account_no"]
+          },
+          {
+            foreignKeyName: "guarantors_added_by_fkey"
+            columns: ["added_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "guarantors_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      guarantors_history: {
+        Row: {
+          account_no: string
+          actor_id: string
+          created_at: string
+          event: string
+          guarantor_id: number
+          id: number
+          name: string
+          note: string | null
+          phone: string
+          relation: string
+          relation_note: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          account_no: string
+          actor_id: string
+          created_at?: string
+          event: string
+          guarantor_id: number
+          id?: never
+          name: string
+          note?: string | null
+          phone: string
+          relation: string
+          relation_note?: string | null
+        }
+        Update: {
+          account_no?: string
+          actor_id?: string
+          created_at?: string
+          event?: string
+          guarantor_id?: number
+          id?: never
+          name?: string
+          note?: string | null
+          phone?: string
+          relation?: string
+          relation_note?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "guarantors_history_account_no_fkey"
+            columns: ["account_no"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["account_no"]
+          },
+          {
+            foreignKeyName: "guarantors_history_account_no_fkey"
+            columns: ["account_no"]
+            isOneToOne: false
+            referencedRelation: "caller_queue"
+            referencedColumns: ["account_no"]
+          },
+          {
+            foreignKeyName: "guarantors_history_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "guarantors_history_guarantor_id_fkey"
+            columns: ["guarantor_id"]
+            isOneToOne: false
+            referencedRelation: "guarantors"
             referencedColumns: ["id"]
           },
         ]
@@ -675,6 +829,16 @@ export type Database = {
         Args: { p_account_no: string; p_note?: string; p_phone: string }
         Returns: Json
       }
+      add_guarantor: {
+        Args: {
+          p_account_no: string
+          p_name: string
+          p_phone: string
+          p_relation: string
+          p_relation_note?: string
+        }
+        Returns: Json
+      }
       add_history_snapshot: {
         Args: { p_file_name: string; p_rows: Json; p_snapshot_date: string }
         Returns: Json
@@ -741,6 +905,10 @@ export type Database = {
         Args: { p_account_no: string; p_note?: string }
         Returns: Json
       }
+      guarantor_check_access: {
+        Args: { p_account_no: string }
+        Returns: undefined
+      }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       merge_upload: {
         Args: { p_dry_run?: boolean; p_file_name: string; p_rows: Json }
@@ -749,6 +917,10 @@ export type Database = {
       normalize_phone: { Args: { p_raw: string }; Returns: string }
       reject_repo: {
         Args: { p_account_no: string; p_reason: string }
+        Returns: Json
+      }
+      remove_guarantor: {
+        Args: { p_guarantor_id: number; p_note?: string }
         Returns: Json
       }
       set_caller_active: {
@@ -766,6 +938,16 @@ export type Database = {
       }
       touch_presence: { Args: Record<PropertyKey, never>; Returns: undefined }
       unassign_accounts: { Args: { p_account_nos: string[] }; Returns: Json }
+      update_guarantor: {
+        Args: {
+          p_guarantor_id: number
+          p_name: string
+          p_phone: string
+          p_relation: string
+          p_relation_note?: string
+        }
+        Returns: Json
+      }
     }
     Enums: {
       contact_type: "customer" | "guarantor" | "whatsapp"
