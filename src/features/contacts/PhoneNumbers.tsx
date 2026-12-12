@@ -26,10 +26,14 @@ export function PhoneNumbers({
   accountNo,
   omsPhones,
   onCall,
+    whatsAppHref,
+  onWhatsApp,
 }: {
   accountNo: string
   omsPhones: (string | null | undefined)[]
   onCall: (phone: string) => void
+    whatsAppHref?: (phone: string) => string
+  onWhatsApp?: (phone: string) => void
 }) {
   const [rows, setRows] = useState<AccountPhone[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -107,6 +111,17 @@ export function PhoneNumbers({
               {l.fromOms ? 'From OMS' : `Added ${formatDate(l.addedAt)}`}
               {l.note ? ` · ${l.note}` : ''}
             </span>
+                        {whatsAppHref && confirming !== l.phone && (
+              <a
+                href={whatsAppHref(l.phone)}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => onWhatsApp?.(l.phone)}
+                className="ml-auto font-semibold text-emerald-700 underline"
+              >
+                WhatsApp
+              </a>
+            )}
             {confirming === l.phone ? (
               <span className="flex items-center gap-3">
                 <button

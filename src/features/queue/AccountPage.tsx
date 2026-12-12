@@ -12,6 +12,15 @@ import { PhoneNumbers } from '../contacts/PhoneNumbers'
 import { Guarantors } from '../contacts/Guarantors'
 import { GuarantorOutcomePanel } from '../contacts/GuarantorOutcomePanel'
 import type { Guarantor } from '../contacts/guarantorsApi'
+import {
+  FALLBACK_REMINDER,
+  WHATSAPP_REMINDER,
+  fetchTemplate,
+  fillTemplate,
+  logWhatsAppOpened,
+  reminderValues,
+  whatsappLink,
+} from '../contacts/whatsapp'
 
 export function AccountPage() {
   const { accountNo = '' } = useParams()
@@ -39,6 +48,17 @@ export function AccountPage() {
   useEffect(() => {
     void load()
   }, [load])
+
+  
+  // Y3c: WhatsApp reminder text, loaded once; the built-in text is used if it can't be loaded.
+  const [reminder, setReminder] = useState(FALLBACK_REMINDER)
+  useEffect(() => {
+    fetchTemplate(WHATSAPP_REMINDER)
+      .then((t) => {
+        if (t?.body) setReminder(t.body)
+      })
+      .catch(() => {})
+  }, [])
 
   // Save the pending call BEFORE the dialer opens (the tel: link opens it right after).
   function startCall(phone: string, guarantor?: Guarantor) {
@@ -125,7 +145,18 @@ export function AccountPage() {
             />
           )}
 
-          <PhoneNumbers accountNo={accountNo} omsPhones={[account.phone, account.phone2]} onCall={startCall} />
+                   <PhoneNumbers
+            accountNo={accountNo}
+            omsPhones={[account.phone, account.phone2]}
+            onCall={startCall}
+            whatsAppHref={(p) => whatsappLink(p, fillTemplate(reminder, reminderValues(account)))}
+            onWhatsApp={(p) => {
+              if (!userId) return
+              logWhatsAppOpened(accountNo, userId, p)
+                .then(() => setHistoryKey((k) => k + 1))
+                .catch(() => {})
+            }}
+          />
 
           <Guarantors accountNo={accountNo} onCall={startCall} />
 

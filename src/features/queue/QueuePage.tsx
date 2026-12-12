@@ -15,6 +15,7 @@ import { OUTCOME_LABELS } from './label'
 import { getPendingCall } from './pendingCall'
 import { PendingCallBanner } from './PendingCallBanner'
 import { useAuth } from '../../shared/lib/authContext'
+import { ReminderPrompt } from '../callbacks/ReminderPrompt'
 
 // Tabs and order follow manual section 6, "Queue tabs" (Y1d).
 // Which status tab a customer is in comes ONLY from monthStatus() in the shared dueDates.ts.
@@ -126,6 +127,7 @@ export function QueuePage() {
   return (
     <div className="space-y-4">
       {pending && <PendingCallBanner call={pending} onDismiss={() => setPending(null)} />}
+              {session && <ReminderPrompt userId={session.user.id} />}
 
       {/* Tabs with counts */}
       <div role="tablist" className="grid grid-cols-5 gap-1 rounded-xl bg-slate-100 p-1">

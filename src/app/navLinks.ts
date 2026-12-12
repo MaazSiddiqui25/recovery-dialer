@@ -10,4 +10,6 @@ export const adminNav: NavItem[] = [
     { to: '/admin/repo', label: 'Repo' },
     { to: '/admin/reports', label: 'Reports' },
     { to: '/admin/stats', label: 'Stats' },
+      // ---- Admin pages (Yousuf) ----
+  { to: '/admin/templates', label: 'Templates' },
 ]
