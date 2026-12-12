@@ -39,6 +39,138 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_phones: {
+        Row: {
+          account_no: string
+          added_at: string
+          added_by: string
+          id: number
+          note: string | null
+          phone: string
+          source: Database["public"]["Enums"]["phone_source"]
+          status: Database["public"]["Enums"]["phone_status"]
+          updated_at: string | null
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          account_no: string
+          added_at?: string
+          added_by: string
+          id?: never
+          note?: string | null
+          phone: string
+          source: Database["public"]["Enums"]["phone_source"]
+          status?: Database["public"]["Enums"]["phone_status"]
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Update: {
+          account_no?: string
+          added_at?: string
+          added_by?: string
+          id?: never
+          note?: string | null
+          phone?: string
+          source?: Database["public"]["Enums"]["phone_source"]
+          status?: Database["public"]["Enums"]["phone_status"]
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_phones_account_no_fkey"
+            columns: ["account_no"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["account_no"]
+          },
+          {
+            foreignKeyName: "account_phones_account_no_fkey"
+            columns: ["account_no"]
+            isOneToOne: false
+            referencedRelation: "caller_queue"
+            referencedColumns: ["account_no"]
+          },
+          {
+            foreignKeyName: "account_phones_added_by_fkey"
+            columns: ["added_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "account_phones_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      account_phones_history: {
+        Row: {
+          account_no: string
+          actor_id: string
+          created_at: string
+          event: string
+          id: number
+          note: string | null
+          phone: string
+          phone_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          account_no: string
+          actor_id: string
+          created_at?: string
+          event: string
+          id?: never
+          note?: string | null
+          phone: string
+          phone_id: number
+        }
+        Update: {
+          account_no?: string
+          actor_id?: string
+          created_at?: string
+          event?: string
+          id?: never
+          note?: string | null
+          phone?: string
+          phone_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_phones_history_account_no_fkey"
+            columns: ["account_no"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["account_no"]
+          },
+          {
+            foreignKeyName: "account_phones_history_account_no_fkey"
+            columns: ["account_no"]
+            isOneToOne: false
+            referencedRelation: "caller_queue"
+            referencedColumns: ["account_no"]
+          },
+          {
+            foreignKeyName: "account_phones_history_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "account_phones_history_phone_id_fkey"
+            columns: ["phone_id"]
+            isOneToOne: false
+            referencedRelation: "account_phones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       account_snapshots: {
         Row: {
           account_no: string
@@ -539,6 +671,10 @@ export type Database = {
       }
     }
     Functions: {
+      add_account_phone: {
+        Args: { p_account_no: string; p_note?: string; p_phone: string }
+        Returns: Json
+      }
       add_history_snapshot: {
         Args: { p_file_name: string; p_rows: Json; p_snapshot_date: string }
         Returns: Json
@@ -619,11 +755,22 @@ export type Database = {
         Args: { p_active: boolean; p_caller_id: string }
         Returns: Json
       }
+      set_phone_status: {
+        Args: {
+          p_account_no: string
+          p_note?: string
+          p_phone: string
+          p_status: Database["public"]["Enums"]["phone_status"]
+        }
+        Returns: Json
+      }
       touch_presence: { Args: Record<PropertyKey, never>; Returns: undefined }
       unassign_accounts: { Args: { p_account_nos: string[] }; Returns: Json }
     }
     Enums: {
       contact_type: "customer" | "guarantor" | "whatsapp"
+      phone_source: "oms" | "caller"
+      phone_status: "active" | "not_in_use"
       repo_state: "potential" | "confirmed" | "forwarded" | "rejected"
       user_role: "admin" | "caller"
     }
@@ -757,6 +904,8 @@ export const Constants = {
   public: {
     Enums: {
       contact_type: ["customer", "guarantor", "whatsapp"],
+      phone_source: ["oms", "caller"],
+      phone_status: ["active", "not_in_use"],
       repo_state: ["potential", "confirmed", "forwarded", "rejected"],
       user_role: ["admin", "caller"],
     },

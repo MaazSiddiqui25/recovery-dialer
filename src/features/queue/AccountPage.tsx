@@ -8,6 +8,7 @@ import { clearPendingCall, getPendingCall, savePendingCall, type PendingCall } f
 import { OutcomePanel } from '../outcomes/OutcomePanel'
 import { useAuth } from '../../shared/lib/authContext'
 import { RepoClaimButton } from '../repo/RepoClaimButton'
+import { PhoneNumbers } from '../contacts/PhoneNumbers'
 
 export function AccountPage() {
   const { accountNo = '' } = useParams()
@@ -50,7 +51,7 @@ export function AccountPage() {
     setPending(call)
   }
 
-  const phones = [account?.phone, account?.phone2].filter((p): p is string => !!p)
+ 
   const pendingHere = pending?.accountNo === accountNo ? pending : null
 
   return (
@@ -109,19 +110,7 @@ export function AccountPage() {
             />
           )}
 
-          <div className="space-y-2">
-            {phones.length === 0 && <p className="text-center text-sm text-slate-500">No phone number on file.</p>}
-            {phones.map((p) => (
-              <a
-                key={p}
-                href={`tel:${p}`}
-                onClick={() => startCall(p)}
-                className="flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 text-lg font-bold text-white active:bg-emerald-700"
-              >
-                📞 Call {p}
-              </a>
-            ))}
-          </div>
+                   <PhoneNumbers accountNo={accountNo} omsPhones={[account.phone, account.phone2]} onCall={startCall} />
 
           <RepoClaimButton
             accountNo={accountNo}
