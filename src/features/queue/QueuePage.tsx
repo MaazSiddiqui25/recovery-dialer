@@ -54,7 +54,7 @@ function isCallbackDue(row: QueueRow, now: number) {
 }
 
 export function QueuePage() {
-  const { session } = useAuth()
+  const { session, profile } = useAuth()
   const [pending, setPending] = useState(() => getPendingCall(session?.user.id))
   const [rows, setRows] = useState<QueueRow[]>([])
   const [now, setNow] = useState(() => Date.now())
@@ -123,44 +123,106 @@ export function QueuePage() {
 
   const current = TABS.find((t) => t.key === tab)!
   const visible = lists[tab]
+  const firstName = (profile?.full_name ?? profile?.username ?? '').trim().split(/\s+/)[0]
+  const paidCount = lists.paid.length
+  const behindTotal = rows.reduce((sum, r) => sum + arrearsOf(r), 0)
+  const paidShare = rows.length ? Math.round((paidCount / rows.length) * 100) : 0
 
   return (
     <div className="space-y-4">
-      {pending && <PendingCallBanner call={pending} onDismiss={() => setPending(null)} />}
-              {session && <ReminderPrompt userId={session.user.id} />}
+      {/* Greeting and this month's progress, on the green of the header */}
+      <section className="-mx-4 -mt-4 rounded-b-[2rem] bg-emerald-700 px-5 pt-2 pb-6 text-white md:-mx-6 md:grid md:grid-cols-2 md:items-end md:gap-10 md:rounded-none md:px-6 md:pt-6 md:pb-8 md:shadow-[0_0_0_100vmax_var(--color-emerald-700)] md:[clip-path:inset(0_-100vmax)]">
+        <div className="md:pb-2">
+          <p className="text-sm text-emerald-200">{todayLabel()}</p>
+          <h1 className="mt-0.5 text-2xl md:text-4xl">
+            {greeting()}
+            {firstName ? `, ${firstName}` : ''}
+          </h1>
+        </div>
+
+        <div className="mt-4 rounded-2xl bg-white/10 p-4 ring-1 ring-white/10 md:mt-0 md:p-5">
+          <div className="flex items-baseline justify-between">
+            <p className="text-sm text-emerald-100">Paid this month</p>
+            <p className="text-sm font-semibold tabular-nums">
+              {loading ? '–' : `${paidCount} of ${rows.length}`}
+            </p>
+          </div>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/15">
+            <div className="h-full rounded-full bg-amber-500 transition-all" style={{ width: `${loading ? 0 : paidShare}%` }} />
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
+            <div>
+              <p className="text-emerald-200">Behind in total</p>
+              <p className="font-semibold tabular-nums">{loading ? '–' : formatPKR(behindTotal)}</p>
+            </div>
+            <div>
+              <p className="text-emerald-200">Callbacks due</p>
+              <p className="font-semibold tabular-nums">{loading ? '–' : lists.callbacks.length}</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {(pending || session) && (
+        <div className="space-y-4 md:grid md:grid-cols-2 md:gap-4 md:space-y-0 md:empty:hidden">
+          {pending && <PendingCallBanner call={pending} onDismiss={() => setPending(null)} />}
+          {session && <ReminderPrompt userId={session.user.id} />}
+        </div>
+      )}
 
       {/* Tabs with counts */}
-      <div role="tablist" className="grid grid-cols-5 gap-1 rounded-xl bg-slate-100 p-1">
+      <div role="tablist" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pt-2">
         {TABS.map((t) => {
           const active = t.key === tab
+          const count = loading ? '–' : lists[t.key].length
           return (
             <button
               key={t.key}
               type="button"
               role="tab"
               aria-selected={active}
+              ref={active ? (el) => el?.scrollIntoView({ inline: 'nearest', block: 'nearest' }) : undefined}
               onClick={() => selectTab(t.key)}
-              className={`rounded-lg px-0.5 py-2 text-center transition ${
-                active ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-600'
+              className={`flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium transition ${
+                active
+                  ? 'bg-emerald-700 text-white shadow-sm'
+                  : 'bg-white text-slate-700 ring-1 ring-slate-200 active:bg-slate-50'
               }`}
             >
-              <span className="block text-lg font-bold leading-tight">{loading ? '–' : lists[t.key].length}</span>
-              <span className="block text-[11px] leading-tight">{t.label}</span>
+              {t.label}
+              <span
+                className={`min-w-6 rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums ${
+                  active ? 'bg-white/20 text-white' : t.key === 'callbacks' && lists.callbacks.length > 0 ? 'bg-sky-100 text-sky-800' : 'bg-slate-100 text-slate-600'
+                }`}
+              >
+                {count}
+              </span>
             </button>
           )
         })}
       </div>
 
-      <div className="flex items-center justify-between">
+      <div className="flex items-end justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-slate-800">
-            {current.label} ({visible.length})
-          </h2>
-          {!loading && !error && <p className="text-xs text-slate-500">{rows.length} customers in total</p>}
+          <h2 className="text-lg font-semibold text-slate-900">{current.label}</h2>
+          {!loading && !error && (
+            <p className="text-xs text-slate-500">
+              {visible.length} of {rows.length} customers
+            </p>
+          )}
         </div>
-        <Button variant="secondary" onClick={() => void load()} disabled={loading}>
+        <button
+          type="button"
+          onClick={() => void load()}
+          disabled={loading}
+          className="flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium text-emerald-600 active:bg-emerald-50 disabled:opacity-50"
+        >
+          <svg viewBox="0 0 24 24" className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <polyline points="21 3 21 9 15 9" />
+          </svg>
           Refresh
-        </Button>
+        </button>
       </div>
 
       {loading && (
@@ -181,14 +243,14 @@ export function QueuePage() {
 
       {!loading && !error && visible.length === 0 && (
         <Card>
-          <EmptyState title="Nothing here" message={current.empty} />
+          <EmptyState title="All clear" message={current.empty} />
         </Card>
       )}
 
       {!loading && !error && visible.length > 0 && (
-        <ul className="space-y-2">
+        <ul className="grid gap-2.5 md:grid-cols-2 md:gap-4 xl:grid-cols-3">
           {visible.map((item) => (
-            <li key={item.row.account_no ?? ''}>
+            <li key={item.row.account_no ?? ''} className="h-full">
               <QueueCard item={item} showStatus={tab === 'callbacks'} />
             </li>
           ))}
@@ -198,48 +260,80 @@ export function QueuePage() {
   )
 }
 
+function greeting() {
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', hour: 'numeric', hour12: false }).format(new Date()))
+  return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
+}
+
+function todayLabel() {
+  return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())
+}
+
+/** Colour of the card's left edge: red behind, tan callback, green paid, sage due today, grey later. */
+function accentOf(item: Item) {
+  if (item.callbackDue) return 'bg-sky-500'
+  if (arrearsOf(item.row) > 0) return 'bg-red-500'
+  if (item.status === 'paid') return 'bg-emerald-600'
+  if (item.status === 'due_today') return 'bg-amber-500'
+  return 'bg-slate-300'
+}
+
 function QueueCard({ item, showStatus }: { item: Item; showStatus: boolean }) {
   const { row, status, newSale, callbackDue } = item
   const behind = arrearsOf(row) > 0
+  const name = row.customer_name ?? 'Unknown customer'
 
   return (
-    <Link to={`/caller/account/${encodeURIComponent(row.account_no ?? '')}`} className="block active:opacity-80">
-      <Card className="space-y-2">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <p className="font-semibold text-slate-800">{row.customer_name ?? 'Unknown customer'}</p>
-            <p className="text-xs text-slate-500">{row.account_no}</p>
+    <Link
+      to={`/caller/account/${encodeURIComponent(row.account_no ?? '')}`}
+      className="relative block h-full overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200 transition hover:shadow-md hover:ring-slate-300 active:scale-[0.99] active:bg-slate-50"
+    >
+      <span aria-hidden className={`absolute inset-y-0 left-0 w-1.5 ${accentOf(item)}`} />
+      <div className="space-y-2.5 py-3.5 pr-4 pl-5">
+        <div className="flex items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-sm font-semibold text-emerald-700">
+            {name.trim()[0]?.toUpperCase() ?? '?'}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-semibold text-slate-900">{name}</p>
+            <p className="text-xs text-slate-500 tabular-nums">{row.account_no}</p>
           </div>
-                    <div className="flex flex-col items-end gap-1">
+          <svg viewBox="0 0 24 24" className="mt-2.5 h-4 w-4 shrink-0 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <polyline points="9 18 15 12 9 6" />
+          </svg>
+        </div>
+
+        {(callbackDue || showStatus || row.repo_state === 'potential' || row.repo_state === 'forwarded' || row.repo_state === 'rejected') && (
+          <div className="flex flex-wrap gap-1.5">
             {callbackDue && <Badge tone="blue">Callback due {formatDateTime(row.next_callback_at)}</Badge>}
             {showStatus && <Badge>{STATUS_LABELS[status]}</Badge>}
             <RepoTag state={row.repo_state} />
           </div>
-        </div>
+        )}
 
-        <div className="flex items-center justify-between text-sm">
+        <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-sm">
           {newSale ? (
             <>
-              <span className="font-semibold text-slate-700">New sale</span>
+              <span className="font-semibold text-slate-800">New sale</span>
               <span className="text-slate-500">
                 {row.first_installment_due ? `First installment on ${shortDate(row.first_installment_due)}` : ''}
               </span>
             </>
           ) : behind ? (
             <>
-              <span className="font-semibold text-red-600">Behind {formatPKR(row.arrears)}</span>
+              <span className="font-semibold text-red-600 tabular-nums">Behind {formatPKR(row.arrears)}</span>
               <span className="text-slate-500">
                 {row.next_due_date ? `Unpaid since ${shortDate(row.next_due_date)}` : ''}
               </span>
             </>
           ) : status === 'paid' ? (
             <>
-              <span className="font-semibold text-emerald-700">Paid this month</span>
+              <span className="font-semibold text-emerald-600">Paid this month</span>
               <span className="text-slate-500">Next due {formatDate(row.next_due_date)}</span>
             </>
           ) : (
             <>
-              <span className="font-semibold text-slate-700">Installment {formatPKR(row.installment_amount)}</span>
+              <span className="font-semibold text-slate-800 tabular-nums">{formatPKR(row.installment_amount)}</span>
               <span className="text-slate-500">Due {formatDate(row.next_due_date)}</span>
             </>
           )}
@@ -251,10 +345,11 @@ function QueueCard({ item, showStatus }: { item: Item; showStatus: boolean }) {
             <span>{formatDateTime(row.last_call_at)}</span>
           </div>
         )}
-      </Card>
+      </div>
     </Link>
   )
 }
+
 /** Repo tag on queue cards (manual section 6, Y1e). Confirmed repos never reach the queue. */
 function RepoTag({ state }: { state: string | null }) {
   if (state === 'potential' || state === 'forwarded') {

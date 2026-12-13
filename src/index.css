@@ -1,1 +1,114 @@
 @import "tailwindcss";
+
+/*
+  App theme (UI-1): natural greens with tan and yellow accents.
+    sage #6D9773 · forest #0C3B2E · tan #BB8A52 · yellow #FFBA00
+  The app's pages use Tailwind's colour names. Here those names are re-pointed to the new
+  palette, so every page changes at once without editing each file:
+    emerald / teal -> sage and forest green (brand: buttons, header, links)
+    slate          -> soft green-grey neutrals (background, text, borders)
+    sky / blue     -> tan (info: reminders, guarantors, call-backs)
+    amber          -> yellow (warnings, highlights)
+  Red (overdue, errors) keeps Tailwind's normal colours on purpose.
+*/
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Lora", ui-serif, Georgia, serif;
+
+  /* Brand: sage -> forest green (emerald-*) */
+  --color-emerald-50: #f1f5f0;
+  --color-emerald-100: #e2eadf;
+  --color-emerald-200: #c6d5c2;
+  --color-emerald-300: #a3bb9e;
+  --color-emerald-400: #85a681;
+  --color-emerald-500: #6d9773;
+  --color-emerald-600: #4f7a56;
+  --color-emerald-700: #0c3b2e;
+  --color-emerald-800: #0a3127;
+  --color-emerald-900: #08281f;
+  --color-emerald-950: #04170f;
+
+  --color-teal-50: #f1f5f0;
+  --color-teal-100: #e2eadf;
+  --color-teal-200: #c6d5c2;
+  --color-teal-300: #a3bb9e;
+  --color-teal-400: #85a681;
+  --color-teal-500: #6d9773;
+  --color-teal-600: #4f7a56;
+  --color-teal-700: #0c3b2e;
+  --color-teal-800: #0a3127;
+  --color-teal-900: #08281f;
+  --color-teal-950: #04170f;
+
+  /* Neutrals: soft green-grey (slate-*) */
+  --color-slate-50: #f7f8f5;
+  --color-slate-100: #eef0eb;
+  --color-slate-200: #e0e4dc;
+  --color-slate-300: #c9cfc3;
+  --color-slate-400: #9aa294;
+  --color-slate-500: #636c5e;
+  --color-slate-600: #4f574b;
+  --color-slate-700: #3d453b;
+  --color-slate-800: #232a24;
+  --color-slate-900: #161b17;
+  --color-slate-950: #0b0e0c;
+
+  /* Info: tan (sky-* and blue-*) */
+  --color-sky-50: #faf5ee;
+  --color-sky-100: #f3e7d6;
+  --color-sky-200: #e7cfad;
+  --color-sky-300: #d6b182;
+  --color-sky-400: #c79c66;
+  --color-sky-500: #bb8a52;
+  --color-sky-600: #a07343;
+  --color-sky-700: #835c37;
+  --color-sky-800: #6b4b2f;
+  --color-sky-900: #573e28;
+  --color-sky-950: #2f2014;
+
+  --color-blue-50: #faf5ee;
+  --color-blue-100: #f3e7d6;
+  --color-blue-200: #e7cfad;
+  --color-blue-300: #d6b182;
+  --color-blue-400: #c79c66;
+  --color-blue-500: #bb8a52;
+  --color-blue-600: #a07343;
+  --color-blue-700: #835c37;
+  --color-blue-800: #6b4b2f;
+  --color-blue-900: #573e28;
+  --color-blue-950: #2f2014;
+
+  /* Warnings and highlights: yellow (amber-*) */
+  --color-amber-50: #fff9e6;
+  --color-amber-100: #fff0bf;
+  --color-amber-200: #ffe080;
+  --color-amber-300: #ffd040;
+  --color-amber-400: #ffc41a;
+  --color-amber-500: #ffba00;
+  --color-amber-600: #d99e00;
+  --color-amber-700: #a87a00;
+  --color-amber-800: #855f00;
+  --color-amber-900: #6b4d05;
+  --color-amber-950: #3d2b00;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-slate-100 text-slate-800 antialiased;
+    font-feature-settings: "cv11", "ss01"; /* Inter: clearer 1, a, l */
+  }
+  /* Page titles in a soft serif, everything else in Inter */
+  h1 {
+    font-family: var(--font-serif);
+    letter-spacing: -0.01em;
+  }
+  /* Amounts and dates line up in columns */
+  table,
+  input,
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}

@@ -85,7 +85,7 @@ export function AccountPage() {
   }
 
   return (
-    <div className="space-y-4">
+       <div className="mx-auto max-w-2xl space-y-4">
       <Link to="/caller" className="inline-block text-sm font-medium text-emerald-700">
         ‹ Back to queue
       </Link>
