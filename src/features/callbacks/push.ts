@@ -46,6 +46,30 @@ async function save(sub: PushSubscription) {
   if (error) throw new Error(error.message)
 }
 
+/** Y4c: true when the phone's subscription was made with the current public key. */
+function sameKey(sub: PushSubscription): boolean {
+  const current = keyBytes(PUBLIC_KEY!)
+  const raw = sub.options?.applicationServerKey
+  if (!raw) return true // the browser doesn't say: keep it
+  const old = new Uint8Array(raw)
+  if (old.length !== current.length) return false
+  for (let i = 0; i < old.length; i++) if (old[i] !== current[i]) return false
+  return true
+}
+
+/**
+ * Y4c: this phone's subscription, or null. A subscription made with an older key (after the
+ * keys were changed) is dropped, so the caller signs up again without resetting Chrome by hand.
+ */
+async function currentSubscription(reg: ServiceWorkerRegistration): Promise<PushSubscription | null> {
+  const sub = await reg.pushManager.getSubscription()
+  if (sub && !sameKey(sub)) {
+    await sub.unsubscribe()
+    return null
+  }
+  return sub
+}
+
 async function subscribe(reg: ServiceWorkerRegistration): Promise<PushSubscription> {
   const options = { userVisibleOnly: true, applicationServerKey: keyBytes(PUBLIC_KEY!) }
   try {
@@ -65,7 +89,7 @@ export async function enableReminders(): Promise<'on' | 'denied' | 'unsupported'
   if (!reg) return 'unsupported'
   const result = await Notification.requestPermission()
   if (result !== 'granted') return 'denied'
-  const sub = (await reg.pushManager.getSubscription()) ?? (await subscribe(reg))
+  const sub = (await currentSubscription(reg)) ?? (await subscribe(reg))
   await save(sub)
   return 'on'
 }
@@ -76,7 +100,7 @@ export async function refreshReminders(): Promise<boolean> {
     if (!pushSupported() || Notification.permission !== 'granted') return false
     const reg = await registration()
     if (!reg) return false
-    const sub = (await reg.pushManager.getSubscription()) ?? (await subscribe(reg))
+    const sub = (await currentSubscription(reg)) ?? (await subscribe(reg))
     await save(sub)
     return true
   } catch (e) {

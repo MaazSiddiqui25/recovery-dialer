@@ -2,6 +2,7 @@ import { Link,Outlet } from 'react-router'
 import { useAuth } from '../../shared/lib/authContext'
 import { Button } from '../../shared/components'
 import { usePresenceHeartbeat } from '../usePresenceHeartbeat'
+import { InAppReminder } from '../../features/callbacks/InAppReminder'
 
 export function CallerLayout() {
   usePresenceHeartbeat()
@@ -22,6 +23,7 @@ export function CallerLayout() {
       <main className="mx-auto max-w-md p-4">
         <Outlet />
       </main>
+      <InAppReminder />
     </div>
   )
 }
