@@ -343,6 +343,63 @@ export type Database = {
           },
         ]
       }
+      callback_pushes: {
+        Row: {
+          account_no: string
+          call_id: number
+          created_at: string
+          devices: number
+          result: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_no: string
+          call_id: number
+          created_at?: string
+          devices?: number
+          result?: string
+          user_id: string
+        }
+        Update: {
+          account_no?: string
+          call_id?: number
+          created_at?: string
+          devices?: number
+          result?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "callback_pushes_account_no_fkey"
+            columns: ["account_no"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["account_no"]
+          },
+          {
+            foreignKeyName: "callback_pushes_account_no_fkey"
+            columns: ["account_no"]
+            isOneToOne: false
+            referencedRelation: "caller_queue"
+            referencedColumns: ["account_no"]
+          },
+          {
+            foreignKeyName: "callback_pushes_call_id_fkey"
+            columns: ["call_id"]
+            isOneToOne: true
+            referencedRelation: "calls"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "callback_pushes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       caller_presence: {
         Row: {
           last_seen_at: string
@@ -371,6 +428,7 @@ export type Database = {
         Row: {
           account_no: string
           call_started_at: string | null
+          callback_at: string | null
           caller_id: string
           contact_type: Database["public"]["Enums"]["contact_type"]
           guarantor_id: number | null
@@ -385,6 +443,7 @@ export type Database = {
         Insert: {
           account_no: string
           call_started_at?: string | null
+          callback_at?: string | null
           caller_id: string
           contact_type: Database["public"]["Enums"]["contact_type"]
           guarantor_id?: number | null
@@ -398,6 +457,7 @@ export type Database = {
         Update: {
           account_no?: string
           call_started_at?: string | null
+          callback_at?: string | null
           caller_id?: string
           contact_type?: Database["public"]["Enums"]["contact_type"]
           guarantor_id?: number | null
@@ -922,6 +982,17 @@ export type Database = {
       assign_accounts: {
         Args: { p_account_nos: string[]; p_caller_id: string }
         Returns: Json
+      }
+      callback_reminders_due: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          account_no: string
+          call_id: number
+          customer_name: string
+          kind: string
+          promised_at: string
+          user_id: string
+        }[]
       }
       caller_activity_today: {
         Args: Record<PropertyKey, never>

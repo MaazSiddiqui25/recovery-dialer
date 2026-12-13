@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Button, Card } from '../../shared/components'
 import { formatDateTime } from '../../shared/lib/format'
 import { GUARANTOR_OUTCOMES, logGuarantorCall, type GuarantorOutcome } from './guarantorsApi'
+import { CallbackPicker, callbackTime, type CallbackChoice } from '../outcomes/CallbackPicker'
 
 // Y3b: shown on the customer card after the caller tapped Call on a guarantor.
 // Guarantor outcomes (manual 5.1); the note is optional.
@@ -19,11 +20,14 @@ export function GuarantorOutcomePanel({
 }) {
   const [outcome, setOutcome] = useState<GuarantorOutcome | null>(null)
   const [note, setNote] = useState('')
+  const [callback, setCallback] = useState<CallbackChoice>({ kind: 'none' })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   async function save() {
     if (!outcome) return
+    const cb = callbackTime(callback)
+    if (cb.error) return setError(cb.error)
     setSaving(true)
     setError(null)
     try {
@@ -35,6 +39,7 @@ export function GuarantorOutcomePanel({
         note: note.trim() || null,
         phoneDialed: call.phoneDialed,
         callStartedAt: call.callStartedAt,
+        callbackAt: cb.at,
       })
       onSaved()
     } catch (e) {
@@ -72,6 +77,8 @@ export function GuarantorOutcomePanel({
           )
         })}
       </div>
+
+      {outcome && <CallbackPicker value={callback} onChange={setCallback} />}
 
       {outcome && (
         <label className="block text-sm">

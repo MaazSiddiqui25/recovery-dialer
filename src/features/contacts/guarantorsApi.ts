@@ -85,6 +85,7 @@ export async function logGuarantorCall(input: {
   note: string | null
   phoneDialed: string | null
   callStartedAt: string | null
+  callbackAt?: string | null // Y2c: "remind me to call back" time (ISO), optional
 }) {
   const row: CallInsert = {
     account_no: input.accountNo,
@@ -95,6 +96,7 @@ export async function logGuarantorCall(input: {
     note: input.note,
     phone_dialed: input.phoneDialed,
     call_started_at: input.callStartedAt,
+    callback_at: input.callbackAt ?? null,
   }
   const { error } = await supabase.from('calls').insert(row)
   if (error) throw new Error(error.message)
