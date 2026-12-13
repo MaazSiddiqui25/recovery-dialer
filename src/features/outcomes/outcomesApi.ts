@@ -16,6 +16,7 @@ export async function logCustomerCall(input: {
   promisedAt: string | null // ISO time, only for 'promised'
   phoneDialed: string | null
   callStartedAt: string | null // ISO time when Call was tapped (approx call time)
+  callbackAt?: string | null // Y2c: "remind me to call back" time (ISO), optional
 }) {
   const row: CallInsert = {
     account_no: input.accountNo,
@@ -26,6 +27,7 @@ export async function logCustomerCall(input: {
     promised_at: input.promisedAt,
     phone_dialed: input.phoneDialed,
     call_started_at: input.callStartedAt,
+    callback_at: input.callbackAt ?? null,
   }
   const { error } = await supabase.from('calls').insert(row)
   if (error) throw new Error(error.message)

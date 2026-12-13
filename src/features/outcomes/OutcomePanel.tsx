@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { Button, Card } from '../../shared/components'
 import { formatDateTime } from '../../shared/lib/format'
 import { logCustomerCall, type CustomerOutcome } from './outcomesApi'
+import { CallbackPicker, callbackTime, type CallbackChoice } from './CallbackPicker'
 
 // Y2a: shown on the customer card after the caller tapped Call (manual section 3.2 / 9).
 // Promised needs a date and time; Other needs a note; every other outcome has an optional note.
+// Y2c: No answer / Blocked / Other can also get a "remind me to call back" time (promised already has its own).
 
 const OPTIONS: { value: CustomerOutcome; label: string }[] = [
   { value: 'promised', label: 'Promised to pay' },
@@ -37,6 +39,7 @@ export function OutcomePanel({
   const [outcome, setOutcome] = useState<CustomerOutcome | null>(null)
   const [promisedLocal, setPromisedLocal] = useState(tomorrowNoon)
   const [note, setNote] = useState('')
+  const [callback, setCallback] = useState<CallbackChoice>({ kind: 'none' })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -52,6 +55,12 @@ export function OutcomePanel({
       if (d.getTime() <= Date.now()) return setError('The promised time must be later than now.')
       promisedAt = d.toISOString()
     }
+    let callbackAt: string | null = null
+    if (outcome !== 'promised' && outcome !== 'paid') {
+      const cb = callbackTime(callback)
+      if (cb.error) return setError(cb.error)
+      callbackAt = cb.at
+    }
     setSaving(true)
     setError(null)
     try {
@@ -63,6 +72,7 @@ export function OutcomePanel({
         promisedAt,
         phoneDialed: call.phoneDialed,
         callStartedAt: call.callStartedAt,
+        callbackAt,
       })
       onSaved()
     } catch (e) {
@@ -111,6 +121,10 @@ export function OutcomePanel({
             className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base"
           />
         </label>
+      )}
+
+      {outcome && outcome !== 'promised' && outcome !== 'paid' && (
+        <CallbackPicker value={callback} onChange={setCallback} />
       )}
 
       {outcome && (

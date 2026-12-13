@@ -80,6 +80,10 @@ export function CallHistory({
                      {c.contact_type === 'guarantor' && c.phone_dialed ? ` ${c.phone_dialed}` : ''}
                 {c.promised_at && (
                   <span className="font-medium text-slate-700"> · Promised for {formatDateTime(c.promised_at)}</span>
+                  
+                )}
+                                {c.callback_at && (
+                  <span className="font-medium text-sky-800"> · Call back {formatDateTime(c.callback_at)}</span>
                 )}
               </p>
               {c.note && <p className="text-slate-700">{c.note}</p>}

@@ -15,7 +15,14 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import webpush from 'npm:web-push@3.6.7'
 
-type Due = { call_id: number; account_no: string; customer_name: string | null; promised_at: string; user_id: string }
+type Due = {
+  call_id: number
+  account_no: string
+  customer_name: string | null
+  promised_at: string // the reminder time (promise or call-back)
+  user_id: string
+  kind?: 'promise' | 'call_back' // Y2c
+}
 type Sub = { id: number; endpoint: string; p256dh: string; auth: string }
 
 function reply(status: number, body: Record<string, unknown>) {
@@ -81,9 +88,14 @@ Deno.serve(async (req) => {
       .select('id, endpoint, p256dh, auth')
       .eq('user_id', d.user_id)
 
+       const who = d.customer_name?.trim() || d.account_no
+    const at = timeFmt.format(new Date(d.promised_at))
     const payload = JSON.stringify({
-      title: 'Callback due',
-      body: `${d.customer_name?.trim() || d.account_no} promised to pay at ${timeFmt.format(new Date(d.promised_at))}. Tap to open.`,
+      title: d.kind === 'call_back' ? 'Call back now' : 'Callback due',
+      body:
+        d.kind === 'call_back'
+          ? `Call back ${who} (you set a reminder for ${at}). Tap to open.`
+          : `${who} promised to pay at ${at}. Tap to open.`,
       url: `/caller/account/${encodeURIComponent(d.account_no)}`,
       tag: `callback-${d.account_no}`,
     })
