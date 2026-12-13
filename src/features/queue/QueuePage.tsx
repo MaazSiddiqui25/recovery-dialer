@@ -16,6 +16,8 @@ import { getPendingCall } from './pendingCall'
 import { PendingCallBanner } from './PendingCallBanner'
 import { useAuth } from '../../shared/lib/authContext'
 import { ReminderPrompt } from '../callbacks/ReminderPrompt'
+import { DueDateButton, DueDatePanel } from './DueDateFilter'
+import { datesBetween, dueDateInRange, rangeLabel, readDueRange, type DueRange } from './dueRange'
 
 // Tabs and order follow manual section 6, "Queue tabs" (Y1d).
 // Which status tab a customer is in comes ONLY from monthStatus() in the shared dueDates.ts.
@@ -86,17 +88,29 @@ export function QueuePage() {
   const [params, setParams] = useSearchParams()
   const tabParam = params.get('tab')
   const tab: TabKey = TABS.some((t) => t.key === tabParam) ? (tabParam as TabKey) : DEFAULT_TAB
-  // Y1f: the search is kept in the address too (?q=...), so Back from a customer keeps it.
+  // Y1f: the search (?q=) and the due-date filter (?from= &to=) are kept in the address too,
+  // so Back from a customer keeps them.
   const query = params.get('q') ?? ''
   const searching = query.trim() !== ''
-  const writeParams = (nextTab: TabKey, nextQuery: string) => {
-    const next: Record<string, string> = {}
-    if (nextTab !== DEFAULT_TAB) next.tab = nextTab
-    if (nextQuery) next.q = nextQuery
-    setParams(next, { replace: true })
+  const dueRange = readDueRange(params.get('from'), params.get('to'))
+  const filtering = searching || !!dueRange
+  const [dateOpen, setDateOpen] = useState(false)
+  const writeParams = (next: { tab?: TabKey; q?: string; range?: DueRange | null }) => {
+    const nextTab = next.tab ?? tab
+    const nextQuery = next.q ?? query
+    const nextRange = next.range === undefined ? dueRange : next.range
+    const out: Record<string, string> = {}
+    if (nextTab !== DEFAULT_TAB) out.tab = nextTab
+    if (nextQuery) out.q = nextQuery
+    if (nextRange) {
+      out.from = nextRange.from
+      if (nextRange.to !== nextRange.from) out.to = nextRange.to
+    }
+    setParams(out, { replace: true })
   }
-  const selectTab = (key: TabKey) => writeParams(key, query)
-  const setQuery = (value: string) => writeParams(tab, value)
+  const selectTab = (key: TabKey) => writeParams({ tab: key })
+  const setQuery = (value: string) => writeParams({ q: value })
+  const setDueRange = (range: DueRange | null) => writeParams({ range })
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -154,8 +168,20 @@ export function QueuePage() {
   }, [rows, now])
 
   const current = TABS.find((t) => t.key === tab)!
-  // Y1f: while searching, every customer in this caller's queue that matches, whatever the tab
-  const visible = searching ? lists.all.filter((i) => matchesSearch(i.row, query)) : lists[tab]
+  // Y1f: while searching or filtering by due date, every customer in this caller's queue that
+  // matches, whatever the tab. With a due date: earliest due date first, then biggest arrears.
+  const visible = (() => {
+    if (!filtering) return lists[tab]
+    const found = lists.all.filter((i) => matchesSearch(i.row, query))
+    if (!dueRange) return found
+    const dates = datesBetween(dueRange)
+    return found
+      .map((i) => ({ i, on: dueDateInRange(i.row, dates) }))
+      .filter((x): x is { i: Item; on: string } => x.on !== null)
+      .sort((a, b) => a.on.localeCompare(b.on) || arrearsOf(b.i.row) - arrearsOf(a.i.row))
+      .map((x) => x.i)
+  })()
+  const listTitle = dueRange ? rangeLabel(dueRange) : searching ? 'Search results' : current.label
   const firstName = (profile?.full_name ?? profile?.username ?? '').trim().split(/\s+/)[0]
   const paidCount = lists.paid.length
   const behindTotal = rows.reduce((sum, r) => sum + arrearsOf(r), 0)
@@ -203,8 +229,9 @@ export function QueuePage() {
         </div>
       )}
 
-      {/* Y1f: search by name, phone number or account number */}
-      <label className="relative block md:max-w-xl">
+      {/* Y1f: search by name, phone number or account number, and filter by due date */}
+      <div className="flex items-center gap-2 md:max-w-xl">
+      <label className="relative block flex-1">
         <span className="sr-only">Search customers</span>
         <svg viewBox="0 0 24 24" className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <circle cx="11" cy="11" r="7" />
@@ -219,7 +246,7 @@ export function QueuePage() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-          placeholder="Search name, phone or account no."
+          placeholder="Name, phone or account"
           className="block min-h-12 w-full rounded-full bg-white pr-12 pl-12 text-base text-slate-800 shadow-sm ring-1 ring-slate-200 placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
         />
         {query && (
@@ -236,9 +263,36 @@ export function QueuePage() {
           </button>
         )}
       </label>
+        <DueDateButton active={!!dueRange} open={dateOpen} onClick={() => setDateOpen((o) => !o)} />
+      </div>
 
-      {/* Tabs with counts (hidden while searching) */}
-      <div role="tablist" hidden={searching} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pt-2">
+      {dateOpen && (
+        <DueDatePanel rows={rows} range={dueRange} onChange={setDueRange} onClose={() => setDateOpen(false)} />
+      )}
+
+      {dueRange && !dateOpen && (
+        <div className="flex flex-wrap gap-2">
+          <span className="flex items-center gap-1 rounded-full bg-emerald-100 py-1 pr-1 pl-3 text-sm font-medium text-emerald-900">
+            <button type="button" onClick={() => setDateOpen(true)}>
+              {rangeLabel(dueRange)}
+            </button>
+            <button
+              type="button"
+              onClick={() => setDueRange(null)}
+              aria-label="Clear due date"
+              className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-emerald-200"
+            >
+              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden>
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </span>
+        </div>
+      )}
+
+      {/* Tabs with counts (hidden while searching or filtering by date) */}
+      <div role="tablist" hidden={filtering} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pt-2">
         {TABS.map((t) => {
           const active = t.key === tab
           const count = loading ? '–' : lists[t.key].length
@@ -271,12 +325,12 @@ export function QueuePage() {
 
       <div className="flex items-end justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">{searching ? 'Search results' : current.label}</h2>
+          <h2 className="text-lg font-semibold text-slate-900">{listTitle}</h2>
           {!loading && !error && (
             <p className="text-xs text-slate-500">
-              {searching
-                ? `${visible.length} of ${rows.length} customers match “${query.trim()}”`
-                : `${visible.length} of ${rows.length} customers`}
+              {visible.length} of {rows.length} customers
+              {searching ? ` match “${query.trim()}”` : ''}
+              {dueRange ? ' still owing' : ''}
             </p>
           )}
         </div>
@@ -312,13 +366,17 @@ export function QueuePage() {
 
       {!loading && !error && visible.length === 0 && (
         <Card>
-          {searching ? (
+          {filtering ? (
             <EmptyState
               title="No customer found"
-              message="Check the spelling or the number. Only customers assigned to you are searched."
+              message={
+                dueRange && !searching
+                  ? 'Nobody you call still owes on these dates.'
+                  : 'Check the spelling, the number or the dates. Only customers assigned to you are searched.'
+              }
               action={
-                <Button variant="secondary" onClick={() => setQuery('')}>
-                  Clear search
+                <Button variant="secondary" onClick={() => writeParams({ q: '', range: null })}>
+                  Clear {searching && dueRange ? 'search and dates' : dueRange ? 'dates' : 'search'}
                 </Button>
               }
             />
@@ -332,7 +390,7 @@ export function QueuePage() {
         <ul className="grid gap-2.5 md:grid-cols-2 md:gap-4 xl:grid-cols-3">
           {visible.map((item) => (
             <li key={item.row.account_no ?? ''} className="h-full">
-              <QueueCard item={item} showStatus={searching || tab === 'callbacks'} />
+              <QueueCard item={item} showStatus={filtering || tab === 'callbacks'} />
             </li>
           ))}
         </ul>

@@ -91,8 +91,9 @@ export function LoginPage() {
                             <polyline points="8 6 2 12 8 18" />
                         </svg>
                         <span>
-                            Designed &amp; developed by <span className="font-medium text-slate-700">M. Maaz Siddiqui</span> &amp;{' '}
-                            <span className="font-medium text-slate-700">Yousuf Tahir</span>
+                            Designed &amp; developed by <span className="font-medium text-slate-700">M. Maaz Siddiqui, </span> 
+                            <span className="font-medium text-slate-700">Yousuf Tahir</span><br/> &amp;{' '}
+                            <span className="font-medium text-slate-700">Ali Waqar</span>
                         </span>
                     </p>
                     <p className="mt-1 text-slate-400 [@media(max-height:600px)]:hidden">© {new Date().getFullYear()} · All rights reserved</p>
