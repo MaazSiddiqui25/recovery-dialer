@@ -45,6 +45,26 @@ const timeOf = (iso: string | null) => (iso ? new Date(iso).getTime() : Number.M
 const nameOf = (r: QueueRow) => r.customer_name ?? ''
 const dueDayOf = (r: QueueRow) => dueDay(r.next_due_date) ?? 99
 
+/** Phone numbers compared by digits only; +92 / 92 at the start counts as 0. */
+function phoneDigits(v: string | null | undefined) {
+  const d = (v ?? '').replace(/\D/g, '')
+  return d.startsWith('92') ? '0' + d.slice(2) : d
+}
+
+/** Account numbers compared without spaces, dashes or case: "qb 10244" finds "QB-10244". */
+const plain = (v: string | null | undefined) => (v ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
+
+/** Y1f: does this customer match the search? Name, account number, or phone (the OMS numbers). */
+function matchesSearch(row: QueueRow, query: string) {
+  const q = query.trim().toLowerCase()
+  if (!q) return true
+  if ((row.customer_name ?? '').toLowerCase().includes(q)) return true
+  const qPlain = plain(q)
+  if (qPlain && plain(row.account_no).includes(qPlain)) return true
+  const qDigits = phoneDigits(q)
+  return qDigits.length >= 3 && [row.phone, row.phone2].some((p) => phoneDigits(p).includes(qDigits))
+}
+
 /** A callback is due once its time has passed, until any call is logged after it. */
 function isCallbackDue(row: QueueRow, now: number) {
   if (!row.next_callback_at) return false
@@ -66,7 +86,17 @@ export function QueuePage() {
   const [params, setParams] = useSearchParams()
   const tabParam = params.get('tab')
   const tab: TabKey = TABS.some((t) => t.key === tabParam) ? (tabParam as TabKey) : DEFAULT_TAB
-  const selectTab = (key: TabKey) => setParams(key === DEFAULT_TAB ? {} : { tab: key }, { replace: true })
+  // Y1f: the search is kept in the address too (?q=...), so Back from a customer keeps it.
+  const query = params.get('q') ?? ''
+  const searching = query.trim() !== ''
+  const writeParams = (nextTab: TabKey, nextQuery: string) => {
+    const next: Record<string, string> = {}
+    if (nextTab !== DEFAULT_TAB) next.tab = nextTab
+    if (nextQuery) next.q = nextQuery
+    setParams(next, { replace: true })
+  }
+  const selectTab = (key: TabKey) => writeParams(key, query)
+  const setQuery = (value: string) => writeParams(tab, value)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -96,6 +126,8 @@ export function QueuePage() {
     const byStatus = (s: MonthStatus) => items.filter((i) => i.status === s)
 
     return {
+      // Y1f: everyone, A to Z (the search looks through this list)
+      all: [...items].sort((a, b) => nameOf(a.row).localeCompare(nameOf(b.row))),
       // callback due, earliest first
       callbacks: items
         .filter((i) => i.callbackDue)
@@ -118,11 +150,12 @@ export function QueuePage() {
       }),
       // earliest due day first
       paid: byStatus('paid').sort((a, b) => dueDayOf(a.row) - dueDayOf(b.row)),
-    } satisfies Record<TabKey, Item[]>
+    } satisfies Record<TabKey | 'all', Item[]>
   }, [rows, now])
 
   const current = TABS.find((t) => t.key === tab)!
-  const visible = lists[tab]
+  // Y1f: while searching, every customer in this caller's queue that matches, whatever the tab
+  const visible = searching ? lists.all.filter((i) => matchesSearch(i.row, query)) : lists[tab]
   const firstName = (profile?.full_name ?? profile?.username ?? '').trim().split(/\s+/)[0]
   const paidCount = lists.paid.length
   const behindTotal = rows.reduce((sum, r) => sum + arrearsOf(r), 0)
@@ -170,8 +203,42 @@ export function QueuePage() {
         </div>
       )}
 
-      {/* Tabs with counts */}
-      <div role="tablist" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pt-2">
+      {/* Y1f: search by name, phone number or account number */}
+      <label className="relative block md:max-w-xl">
+        <span className="sr-only">Search customers</span>
+        <svg viewBox="0 0 24 24" className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <circle cx="11" cy="11" r="7" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <input
+          type="search"
+          enterKeyHint="search"
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          placeholder="Search name, phone or account no."
+          className="block min-h-12 w-full rounded-full bg-white pr-12 pl-12 text-base text-slate-800 shadow-sm ring-1 ring-slate-200 placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+        />
+        {query && (
+          <button
+            type="button"
+            onClick={() => setQuery('')}
+            aria-label="Clear search"
+            className="absolute top-1/2 right-2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden>
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        )}
+      </label>
+
+      {/* Tabs with counts (hidden while searching) */}
+      <div role="tablist" hidden={searching} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pt-2">
         {TABS.map((t) => {
           const active = t.key === tab
           const count = loading ? '–' : lists[t.key].length
@@ -204,10 +271,12 @@ export function QueuePage() {
 
       <div className="flex items-end justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">{current.label}</h2>
+          <h2 className="text-lg font-semibold text-slate-900">{searching ? 'Search results' : current.label}</h2>
           {!loading && !error && (
             <p className="text-xs text-slate-500">
-              {visible.length} of {rows.length} customers
+              {searching
+                ? `${visible.length} of ${rows.length} customers match “${query.trim()}”`
+                : `${visible.length} of ${rows.length} customers`}
             </p>
           )}
         </div>
@@ -243,7 +312,19 @@ export function QueuePage() {
 
       {!loading && !error && visible.length === 0 && (
         <Card>
-          <EmptyState title="All clear" message={current.empty} />
+          {searching ? (
+            <EmptyState
+              title="No customer found"
+              message="Check the spelling or the number. Only customers assigned to you are searched."
+              action={
+                <Button variant="secondary" onClick={() => setQuery('')}>
+                  Clear search
+                </Button>
+              }
+            />
+          ) : (
+            <EmptyState title="All clear" message={current.empty} />
+          )}
         </Card>
       )}
 
@@ -251,7 +332,7 @@ export function QueuePage() {
         <ul className="grid gap-2.5 md:grid-cols-2 md:gap-4 xl:grid-cols-3">
           {visible.map((item) => (
             <li key={item.row.account_no ?? ''} className="h-full">
-              <QueueCard item={item} showStatus={tab === 'callbacks'} />
+              <QueueCard item={item} showStatus={searching || tab === 'callbacks'} />
             </li>
           ))}
         </ul>
