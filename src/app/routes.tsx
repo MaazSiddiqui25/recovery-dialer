@@ -11,6 +11,7 @@ import { AccountPage } from '../features/queue/AccountPage'
 import { RepoPage } from '../features/repo/RepoPage'
 import { CallsExportPage } from '../features/stats/CallsExportPage'
 import { StatsPage } from '../features/stats/StatsPage'
+import { CustomerPage } from '../features/customers/CustomerPage'
 import { TemplatesPage } from '../features/contacts/TemplatesPage'
 
 export const router = createBrowserRouter([
@@ -43,6 +44,7 @@ export const router = createBrowserRouter([
       { path: 'assign', element: <AssignPage /> },
       { path: 'reports', element: <CallsExportPage /> },
       { path: 'stats', element: <StatsPage /> },
+      { path: 'customers/:accountNo', element: <CustomerPage /> },
       { index: true, element: <AdminHomePage /> },
             // ---- Admin routes (Yousuf) ----
       { path: 'templates', element: <TemplatesPage /> },

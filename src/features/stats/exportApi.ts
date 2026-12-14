@@ -17,6 +17,7 @@ export type ExportCall = {
   contact_type: string
   outcome: string
   promised_at: string | null
+  callback_at: string | null
   phone_dialed: string | null
   note: string | null
 }
@@ -57,7 +58,7 @@ export async function loadCalls(from: string, to: string, callerId: string | nul
     let q = supabase
       .from('calls')
       .select(
-        'id, logged_at, call_started_at, caller_id, account_no, contact_type, outcome, promised_at, phone_dialed, note, accounts(customer_name, branch), profiles(username)',
+        'id, logged_at, call_started_at, caller_id, account_no, contact_type, outcome, promised_at, callback_at, phone_dialed, note, accounts(customer_name, branch), profiles(username)',
       )
       .gte('logged_at', dayStart(from))
       .lt('logged_at', dayStart(nextDay(to)))
@@ -84,6 +85,7 @@ export async function loadCalls(from: string, to: string, callerId: string | nul
         contact_type: r.contact_type,
         outcome: r.outcome,
         promised_at: r.promised_at,
+        callback_at: r.callback_at,
         phone_dialed: r.phone_dialed,
         note: r.note,
       })

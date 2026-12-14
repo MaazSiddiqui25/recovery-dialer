@@ -4,7 +4,7 @@
 
 import { Button } from '../../shared/components'
 import type { ExportCall } from './exportApi'
-import { contactLabel, estMinutes, fmtDate, fmtTime, outcomeLabel, promisedFor } from './callLabels'
+import { callBackAt, contactLabel, estMinutes, fmtDate, fmtTime, outcomeLabel, promisedFor } from '../../shared/lib/callLabels'
 
 export type CustomerGroup = {
   account_no: string
@@ -86,6 +86,7 @@ export function CallsPdfReport({ groups, title, madeAt }: Props) {
                   <th className="py-1 pr-3 font-medium">Contact</th>
                   <th className="py-1 pr-3 font-medium">Result</th>
                   <th className="py-1 pr-3 font-medium">Promised for</th>
+                  <th className="py-1 pr-3 font-medium">Call back at</th>
                   <th className="py-1 pr-3 font-medium">Note</th>
                   <th className="py-1 font-medium">Min</th>
                 </tr>
@@ -100,6 +101,7 @@ export function CallsPdfReport({ groups, title, madeAt }: Props) {
                     <td className="py-1 pr-3">{contactLabel(c)}</td>
                     <td className="py-1 pr-3">{outcomeLabel(c)}</td>
                     <td className="whitespace-nowrap py-1 pr-3">{promisedFor(c)}</td>
+                    <td className="whitespace-nowrap py-1 pr-3">{callBackAt(c)}</td>
                     <td className="py-1 pr-3">{c.note ?? ''}</td>
                     <td className="py-1">{estMinutes(c)}</td>
                   </tr>

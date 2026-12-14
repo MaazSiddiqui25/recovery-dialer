@@ -7,6 +7,7 @@ import { Link } from 'react-router'
 import { Button, Card, Spinner } from '../../shared/components'
 import { hasInstallmentThisMonth, karachiToday, monthStatus } from '../../shared/lib/dueDates'
 import { loadDashboard, loadRepoAndActivity } from './dashboardApi'
+import { CustomerSearch } from '../customers/CustomerSearch'
 import type { Activity, DashAccount, DashCaller, LastUpload, RepoMini } from './dashboardApi'
 
 const REFRESH_MS = 60_000
@@ -189,6 +190,8 @@ export function AdminHomePage() {
           </Button>
         </div>
       </div>
+
+      <CustomerSearch />
 
       {error && <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
 
