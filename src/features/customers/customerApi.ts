@@ -184,6 +184,23 @@ export type CustomerRepo = { state: string; note: string | null; admin_note: str
 export type CustomerRepoEvent = { id: number; event: string; note: string | null; actor_id: string; created_at: string }
 export type CustomerSnapshot = { snapshot_date: string; remaining_balance: number | null; is_active: boolean }
 
+/** M6: one correction of a call (old and new values), manual 5.12. */
+export type CustomerCorrection = {
+  id: number
+  call_id: number
+  corrected_at: string
+  corrected_by: string
+  reason: string
+  old_outcome: string
+  old_promised_at: string | null
+  old_callback_at: string | null
+  old_note: string | null
+  new_outcome: string
+  new_promised_at: string | null
+  new_callback_at: string | null
+  new_note: string | null
+}
+
 export type CustomerData = {
   account: CustomerAccount
   callerId: string | null
@@ -191,6 +208,7 @@ export type CustomerData = {
   phones: CustomerPhone[]
   guarantors: CustomerGuarantor[]
   calls: CustomerCall[] // newest first
+  corrections: Map<number, CustomerCorrection[]> // by call id, oldest first (M6)
   repo: CustomerRepo
   repoEvents: CustomerRepoEvent[] // newest first
   snapshots: CustomerSnapshot[] // oldest first
@@ -226,7 +244,7 @@ export async function loadCustomer(accountNo: string): Promise<CustomerData | nu
   if (acc.error) throw new Error(acc.error.message)
   if (!acc.data) return null
 
-  const [asg, people, phones, guarantors, calls, repo, events, snaps, upload] = await Promise.all([
+  const [asg, people, phones, guarantors, calls, repo, events, snaps, upload, fixes] = await Promise.all([
     supabase.from('assignments').select('caller_id').eq('account_no', accountNo).maybeSingle(),
     supabase.from('profiles').select('id, username, full_name, role, active').order('username'),
     supabase
@@ -253,8 +271,14 @@ export async function loadCustomer(accountNo: string): Promise<CustomerData | nu
       .eq('account_no', accountNo)
       .order('snapshot_date'),
     supabase.from('uploads').select('created_at').order('created_at', { ascending: false }).limit(1).maybeSingle(),
+    supabase
+      .from('call_corrections')
+      .select('*')
+      .eq('account_no', accountNo)
+      .order('corrected_at')
+      .order('id'),
   ])
-  for (const r of [asg, people, phones, guarantors, repo, events, snaps, upload]) {
+  for (const r of [asg, people, phones, guarantors, repo, events, snaps, upload, fixes]) {
     if (r.error) throw new Error(r.error.message)
   }
 
@@ -265,11 +289,22 @@ export async function loadCustomer(accountNo: string): Promise<CustomerData | nu
     phones: (phones.data ?? []) as CustomerPhone[],
     guarantors: (guarantors.data ?? []) as CustomerGuarantor[],
     calls,
+    corrections: groupCorrections((fixes.data ?? []) as CustomerCorrection[]),
     repo: (repo.data as CustomerRepo) ?? null,
     repoEvents: (events.data ?? []) as CustomerRepoEvent[],
     snapshots: (snaps.data ?? []) as CustomerSnapshot[],
     lastUploadAt: upload.data?.created_at ?? null,
   }
+}
+
+function groupCorrections(rows: CustomerCorrection[]): Map<number, CustomerCorrection[]> {
+  const byCall = new Map<number, CustomerCorrection[]>()
+  for (const r of rows) {
+    const list = byCall.get(r.call_id) ?? []
+    list.push(r)
+    byCall.set(r.call_id, list)
+  }
+  return byCall
 }
 
 /** Gives the account to a caller (callerId) or removes its caller (null). Uses the M2a functions. */

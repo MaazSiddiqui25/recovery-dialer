@@ -99,7 +99,12 @@ export function CallsPdfReport({ groups, title, madeAt }: Props) {
                     </td>
                     <td className="py-1 pr-3">{c.caller}</td>
                     <td className="py-1 pr-3">{contactLabel(c)}</td>
-                    <td className="py-1 pr-3">{outcomeLabel(c)}</td>
+                    <td className="py-1 pr-3">
+                      {outcomeLabel(c)}
+                      {c.original_outcome && (
+                        <span className="text-xs text-amber-800"> (corrected, was {outcomeLabel({ outcome: c.original_outcome })})</span>
+                      )}
+                    </td>
                     <td className="whitespace-nowrap py-1 pr-3">{promisedFor(c)}</td>
                     <td className="whitespace-nowrap py-1 pr-3">{callBackAt(c)}</td>
                     <td className="py-1 pr-3">{c.note ?? ''}</td>

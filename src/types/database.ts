@@ -343,6 +343,87 @@ export type Database = {
           },
         ]
       }
+      call_corrections: {
+        Row: {
+          account_no: string
+          call_id: number
+          corrected_at: string
+          corrected_by: string
+          id: number
+          new_callback_at: string | null
+          new_note: string | null
+          new_outcome: string
+          new_promised_at: string | null
+          old_callback_at: string | null
+          old_note: string | null
+          old_outcome: string
+          old_promised_at: string | null
+          reason: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_no: string
+          call_id: number
+          corrected_at?: string
+          corrected_by: string
+          id?: never
+          new_callback_at?: string | null
+          new_note?: string | null
+          new_outcome: string
+          new_promised_at?: string | null
+          old_callback_at?: string | null
+          old_note?: string | null
+          old_outcome: string
+          old_promised_at?: string | null
+          reason: string
+        }
+        Update: {
+          account_no?: string
+          call_id?: number
+          corrected_at?: string
+          corrected_by?: string
+          id?: never
+          new_callback_at?: string | null
+          new_note?: string | null
+          new_outcome?: string
+          new_promised_at?: string | null
+          old_callback_at?: string | null
+          old_note?: string | null
+          old_outcome?: string
+          old_promised_at?: string | null
+          reason?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "call_corrections_account_no_fkey"
+            columns: ["account_no"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["account_no"]
+          },
+          {
+            foreignKeyName: "call_corrections_account_no_fkey"
+            columns: ["account_no"]
+            isOneToOne: false
+            referencedRelation: "caller_queue"
+            referencedColumns: ["account_no"]
+          },
+          {
+            foreignKeyName: "call_corrections_call_id_fkey"
+            columns: ["call_id"]
+            isOneToOne: false
+            referencedRelation: "calls"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "call_corrections_corrected_by_fkey"
+            columns: ["corrected_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       callback_pushes: {
         Row: {
           account_no: string
@@ -1043,6 +1124,17 @@ export type Database = {
       confirm_repo: {
         Args: { p_account_no: string; p_note?: string }
         Returns: Json
+      }
+      correct_call: {
+        Args: {
+          p_call_id: number
+          p_keep_callback: boolean
+          p_note: string
+          p_outcome: string
+          p_promised_at: string
+          p_reason: string
+        }
+        Returns: undefined
       }
       delete_push_subscription: {
         Args: { p_endpoint: string }
