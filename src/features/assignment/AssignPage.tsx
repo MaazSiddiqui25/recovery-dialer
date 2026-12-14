@@ -1,4 +1,4 @@
-﻿// M2b (Maaz): admin screen to give accounts to callers and switch callers on/off.
+// M2b (Maaz): admin screen to give accounts to callers and switch callers on/off.
 // Filter the list, tick accounts, pick a caller, press Assign.
 
 import { useEffect, useMemo, useState } from 'react'
@@ -136,6 +136,9 @@ export function AssignPage() {
   }, [accounts, search, branch, owner, status, dueDate, today])
 
   function matchesStatus(a: AccountRow, s: StatusFilter): boolean {
+    // M2i: confirmed repos only appear under "All" (with a "Repo confirmed" tag), like the dashboard,
+    // which leaves them out of every count; callers don't see them either.
+    if (a.repo_confirmed) return s === 'all'
     if (s === 'behind') return a.arrears > 0
     if (s === 'due_on') return isDueOn(a.next_due_date, a.arrears, dueDate)
     if (s === 'paid') return isPaidThisMonth(a, today)
@@ -151,16 +154,17 @@ export function AssignPage() {
     const scope = accounts
       .filter((a) => branch === 'all' || a.branch === branch)
       .filter((a) => (owner === 'all' ? true : owner === 'unassigned' ? !a.caller_id : a.caller_id === owner))
+    const n = (s: StatusFilter) => scope.filter((a) => matchesStatus(a, s)).length
     return {
       all: scope.length,
-      behind: scope.filter((a) => a.arrears > 0).length,
-      due_on: scope.filter((a) => isDueOn(a.next_due_date, a.arrears, dueDate)).length,
-      paid: scope.filter((a) => isPaidThisMonth(a, today)).length,
-      not_paid: scope.filter((a) => isUnpaidThisMonth(a, today)).length,
-      new_sales: scope.filter((a) => startsLater(a, today)).length,
-      due_today: scope.filter((a) => matchesStatus(a, 'due_today')).length,
-      unpaid: scope.filter((a) => matchesStatus(a, 'unpaid')).length,
-      due_later: scope.filter((a) => matchesStatus(a, 'due_later')).length,
+      behind: n('behind'),
+      due_on: n('due_on'),
+      paid: n('paid'),
+      not_paid: n('not_paid'),
+      new_sales: n('new_sales'),
+      due_today: n('due_today'),
+      unpaid: n('unpaid'),
+      due_later: n('due_later'),
     } as Record<StatusFilter, number>
   }, [accounts, branch, owner, dueDate, today])
 
@@ -189,6 +193,7 @@ export function AssignPage() {
         (a) =>
           (branch === 'all' || a.branch === branch) &&
           (owner === 'all' ? true : owner === 'unassigned' ? !a.caller_id : a.caller_id === owner) &&
+          !a.repo_confirmed &&
           isDueOn(a.next_due_date, a.arrears, date),
       ).length,
     }))
@@ -448,7 +453,7 @@ export function AssignPage() {
             {status === 'paid' && ' paid this month'}
             {status === 'not_paid' && ' not paid yet this month'}
             {status === 'due_today' && ' due today'}
-                        {status === 'unpaid' && ' unpaid (due day passed)'}
+            {status === 'unpaid' && ' unpaid (due day passed)'}
             {status === 'due_later' && ' due later this month'}
             {status === 'new_sales' && ' new sales (first installment next month)'}
           </p>
@@ -492,6 +497,11 @@ export function AssignPage() {
                     <td className="p-2">
                       <div className="text-slate-800">{a.customer_name ?? '–'}</div>
                       <div className="text-xs text-slate-500">{a.dealer_name ?? ''}</div>
+                      {a.repo_confirmed && (
+                        <div className="mt-1">
+                          <Badge>Repo confirmed</Badge>
+                        </div>
+                      )}
                     </td>
                     <td className="p-2">{a.branch ?? '–'}</td>
                     <td className={`p-2 text-right ${a.arrears > 0 ? 'font-semibold text-red-700' : 'text-slate-500'}`}>

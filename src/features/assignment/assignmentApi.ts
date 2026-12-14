@@ -15,6 +15,7 @@ export type AccountRow = {
   next_due_date: string | null
   first_installment_due: string | null
   caller_id: string | null
+  repo_confirmed: boolean // M2i: confirmed repo (callers don't see it; left out of the status filters)
 }
 
 export type Caller = {
@@ -36,6 +37,11 @@ const PAGE = 1000 // Supabase returns at most 1000 rows per request
 
 /** All active accounts with their current caller (null = unassigned). */
 export async function loadAccounts(): Promise<AccountRow[]> {
+  // M2i: confirmed repos, so the status filters can leave them out like the dashboard does (manual 5.9).
+  const repo = await supabase.from('repo_status').select('account_no').eq('state', 'confirmed')
+  if (repo.error) throw new Error(repo.error.message)
+  const confirmed = new Set((repo.data ?? []).map((r: { account_no: string }) => r.account_no))
+
   const rows: AccountRow[] = []
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await supabase
@@ -63,6 +69,7 @@ export async function loadAccounts(): Promise<AccountRow[]> {
         next_due_date: r.next_due_date,
         first_installment_due: r.first_installment_due ?? null,
         caller_id: assignment?.caller_id ?? null,
+        repo_confirmed: confirmed.has(r.account_no),
       })
     }
     if (!data || data.length < PAGE) break
