@@ -8,6 +8,8 @@ import { Button, Card, Spinner } from '../../shared/components'
 import { hasInstallmentThisMonth, karachiToday, monthStatus } from '../../shared/lib/dueDates'
 import { loadDashboard, loadRepoAndActivity } from './dashboardApi'
 import { CustomerSearch } from '../customers/CustomerSearch'
+import { TodayActivityList } from './TodayActivityList'
+import type { ListKind } from './TodayActivityList'
 import type { Activity, DashAccount, DashCaller, LastUpload, RepoMini } from './dashboardApi'
 
 const REFRESH_MS = 60_000
@@ -80,6 +82,8 @@ export function AdminHomePage() {
   const [confirmedThisMonth, setConfirmedThisMonth] = useState(0)
   const [activity, setActivity] = useState<Activity[]>([])
   const [promisesDueToday, setPromisesDueToday] = useState(0)
+  const [openList, setOpenList] = useState<ListKind | null>(null) // M-home c: list under Today's activity
+  const toggleList = (k: ListKind) => setOpenList((cur) => (cur === k ? null : k))
 
   const refresh = useCallback(async () => {
     setRefreshing(true)
@@ -366,12 +370,33 @@ export function AdminHomePage() {
         <Card className="space-y-2">
           <h2 className="font-semibold text-slate-800">Today's activity</h2>
           <div className="grid grid-cols-3 gap-2 text-center">
-            <StatBox value={totalCalls} label="Calls today" />
-            <StatBox value={totalPromises} label="Promises made" />
-            <StatBox value={promisesDueToday} label="Promises due today" />
+            <StatBox value={totalCalls} label="Calls today" open={openList === 'calls'} onClick={() => toggleList('calls')} />
+            <StatBox
+              value={totalPromises}
+              label="Promises made"
+              open={openList === 'promises_made'}
+              onClick={() => toggleList('promises_made')}
+            />
+            <StatBox
+              value={promisesDueToday}
+              label="Promises due today"
+              open={openList === 'promises_due'}
+              onClick={() => toggleList('promises_due')}
+            />
           </div>
+          <p className="text-xs text-slate-500">Tap a number to see the customers.</p>
         </Card>
       </div>
+
+      {openList && (
+        <TodayActivityList
+          kind={openList}
+          today={today}
+          callers={activity}
+          refreshKey={updatedAt?.getTime() ?? 0}
+          onClose={() => setOpenList(null)}
+        />
+      )}
     </div>
   )
 }
@@ -402,11 +427,19 @@ function NumCell(props: { to: string; value: number; className?: string }) {
   )
 }
 
-function StatBox(props: { value: number; label: string }) {
+/** A "Today's activity" number; tapping it opens (or closes) its list (M-home c). */
+function StatBox(props: { value: number; label: string; open: boolean; onClick: () => void }) {
   return (
-    <div className="rounded-xl bg-slate-50 p-2 text-slate-800">
+    <button
+      type="button"
+      onClick={props.onClick}
+      aria-pressed={props.open}
+      className={`rounded-xl p-2 text-slate-800 hover:ring-1 hover:ring-slate-300 ${
+        props.open ? 'bg-emerald-100 ring-1 ring-emerald-500' : 'bg-slate-50'
+      }`}
+    >
       <div className="text-2xl font-bold">{props.value}</div>
       <div className="text-xs">{props.label}</div>
-    </div>
+    </button>
   )
 }
