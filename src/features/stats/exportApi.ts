@@ -20,6 +20,7 @@ export type ExportCall = {
   callback_at: string | null
   phone_dialed: string | null
   note: string | null
+  original_outcome: string | null // M6: the result before the first correction; null if never corrected
 }
 
 const PAGE = 1000 // Supabase returns at most 1000 rows per request
@@ -88,9 +89,28 @@ export async function loadCalls(from: string, to: string, callerId: string | nul
         callback_at: r.callback_at,
         phone_dialed: r.phone_dialed,
         note: r.note,
+        original_outcome: null,
       })
     }
     if (!data || data.length < PAGE) break
   }
+  await addOriginals(rows)
   return rows
+}
+
+/** M6: fills original_outcome for calls that were corrected (manual 5.12). */
+async function addOriginals(rows: ExportCall[]) {
+  const ids = rows.map((r) => r.id)
+  const original = new Map<number, string>()
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error } = await supabase
+      .from('call_corrections')
+      .select('call_id, old_outcome, corrected_at, id')
+      .in('call_id', ids.slice(i, i + 200))
+      .order('corrected_at')
+      .order('id')
+    if (error) throw new Error(error.message)
+    for (const c of data ?? []) if (!original.has(c.call_id)) original.set(c.call_id, c.old_outcome)
+  }
+  for (const r of rows) r.original_outcome = original.get(r.id) ?? null
 }

@@ -25,12 +25,13 @@ function sumRows(rows: CallerStats[]): Totals {
     calls_made: 0, customers_called: 0, picked_up: 0, promises_made: 0, promises_kept: 0, promises_broken: 0,
     promises_pending: 0, promises_replaced: 0, amount_recovered: null, accounts_paid_in: 0, repo_claimed: 0,
     repo_confirmed: 0, repo_rejected: 0, repo_waiting: 0, timed_calls: 0, call_minutes_total: 0,
-    call_minutes_avg: null, calls_over_30: 0, paid_now: 0, assigned_now: 0,
+    call_minutes_avg: null, calls_over_30: 0, paid_now: 0, assigned_now: 0, corrections: 0,
   }
   const keys = [
     'calls_made', 'customers_called', 'picked_up', 'promises_made', 'promises_kept', 'promises_broken',
     'promises_pending', 'promises_replaced', 'accounts_paid_in', 'repo_claimed', 'repo_confirmed',
     'repo_rejected', 'repo_waiting', 'timed_calls', 'call_minutes_total', 'calls_over_30', 'paid_now', 'assigned_now',
+    'corrections',
   ] as const
   for (const r of rows) {
     for (const k of keys) t[k] += r[k]
@@ -164,6 +165,7 @@ export function StatsPage() {
         <p><b>Money recovered</b>: how much the remaining balance of the caller's customers went down between uploads in the range. Credited to whoever held the customer at the earlier upload; confirmed repos are left out.</p>
         <p><b>Paid now</b>: their customers in Paid right now (same as the dashboard), not limited to the dates. <b>Repo claims</b>: claims made in the range and what they are now.</p>
         <p><b>Call time</b>: from tapping Call to saving the result, so only an estimate. Calls over 30 minutes are left out (result probably logged late) and counted separately.</p>
+        <p><b>Corrected</b>: how many call results the caller corrected in the range. Every number on this page uses the corrected result; the customer page shows the original.</p>
         <p>Calls, promises and call time stay at 0 until callers can save call results in the app.</p>
       </Card>
     </div>
@@ -179,7 +181,10 @@ function StatsRow({ name, sub, s, noHistory, bold }: { name: string; sub: string
         <p className="font-medium text-slate-800">{name}</p>
         {sub && <p className="text-xs text-slate-500">{sub}</p>}
       </td>
-      <td className="px-3 py-2 text-right">{s.calls_made}</td>
+      <td className="px-3 py-2 text-right">
+        {s.calls_made}
+        {s.corrections > 0 && <span className="block text-xs text-amber-700">{s.corrections} corrected</span>}
+      </td>
       <td className="px-3 py-2 text-right">{s.customers_called}</td>
       <td className="px-3 py-2 text-right">
         {s.picked_up}

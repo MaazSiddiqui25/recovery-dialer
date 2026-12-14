@@ -32,15 +32,17 @@ export type CallerStats = {
   history_to: string | null
   paid_now: number // (5) worked out here with monthStatus, like the dashboard
   assigned_now: number
+  corrections: number // M6: call corrections this caller saved in the range (manual 5.12)
 }
 
 const num = (v: unknown) => (v === null || v === undefined ? 0 : Number(v))
 
 export async function loadStats(from: string, to: string, today: string): Promise<CallerStats[]> {
-  const [{ data, error }, dash, confirmed] = await Promise.all([
+  const [{ data, error }, dash, confirmed, fixes] = await Promise.all([
     supabase.rpc('caller_stats', { p_from: from, p_to: to }),
     loadDashboard(),
     supabase.from('repo_status').select('account_no').eq('state', 'confirmed'),
+    countCorrections(from, to),
   ])
   if (error) throw new Error(error.message)
   if (confirmed.error) throw new Error(confirmed.error.message)
@@ -85,5 +87,26 @@ export async function loadStats(from: string, to: string, today: string): Promis
     history_to: (r.history_to as string | null) ?? null,
     paid_now: paid.get(r.caller_id as string) ?? 0,
     assigned_now: assigned.get(r.caller_id as string) ?? 0,
+    corrections: fixes.get(r.caller_id as string) ?? 0,
   }))
+}
+
+/** M6: corrections saved from `from` to `to` (Karachi dates, inclusive), counted per caller. */
+async function countCorrections(from: string, to: string): Promise<Map<string, number>> {
+  const [y, m, d] = to.split('-').map(Number)
+  const after = new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10)
+  const counts = new Map<string, number>()
+  for (let start = 0; ; start += 1000) {
+    const { data, error } = await supabase
+      .from('call_corrections')
+      .select('id, corrected_by')
+      .gte('corrected_at', `${from}T00:00:00+05:00`)
+      .lt('corrected_at', `${after}T00:00:00+05:00`)
+      .order('id')
+      .range(start, start + 999)
+    if (error) throw new Error(error.message)
+    for (const r of data ?? []) counts.set(r.corrected_by, (counts.get(r.corrected_by) ?? 0) + 1)
+    if (!data || data.length < 1000) break
+  }
+  return counts
 }

@@ -2,7 +2,7 @@
 // Everything about one customer: details, caller (the only thing that can be changed here), phones,
 // guarantors, every call with the caller's real name, repo history and payments seen in the uploads.
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { Badge, Button, Card, Spinner } from '../../shared/components'
@@ -18,7 +18,7 @@ import {
   promisedFor,
 } from '../../shared/lib/callLabels'
 import { loadCustomer, setCaller } from './customerApi'
-import type { CustomerData, CustomerGuarantor, CustomerSnapshot, Person } from './customerApi'
+import type { CustomerCorrection, CustomerData, CustomerGuarantor, CustomerSnapshot, Person } from './customerApi'
 import { statusTags } from './CustomerSearch'
 
 // Own copy of the guarantor relation words (feature folders don't import each other; manual 5.1).
@@ -332,7 +332,8 @@ export function CustomerPage() {
               </thead>
               <tbody>
                 {data.calls.map((c) => (
-                  <tr key={c.id} className="border-t border-slate-100 align-top">
+                  <Fragment key={c.id}>
+                  <tr className="border-t border-slate-100 align-top">
                     <td className="whitespace-nowrap py-1 pr-3">{fmtDateTime(c.logged_at)}</td>
                     <td className="py-1 pr-3">{nameOf(data.people, c.caller_id)}</td>
                     <td className="py-1 pr-3">
@@ -341,12 +342,25 @@ export function CustomerPage() {
                         ? ` · ${view.guarantorName.get(c.guarantor_id) ?? '?'}`
                         : ''}
                     </td>
-                    <td className="py-1 pr-3">{outcomeLabel(c)}</td>
+                    <td className="py-1 pr-3">
+                      {outcomeLabel(c)}
+                      {data.corrections.has(c.id) && (
+                        <span className="ml-1 rounded bg-amber-100 px-1 text-xs text-amber-800">Corrected</span>
+                      )}
+                    </td>
                     <td className="whitespace-nowrap py-1 pr-3">{promisedFor(c)}</td>
                     <td className="whitespace-nowrap py-1 pr-3">{callBackAt(c)}</td>
                     <td className="py-1 pr-3">{c.note ?? ''}</td>
                     <td className="py-1">{estMinutes(c)}</td>
                   </tr>
+                  {data.corrections.has(c.id) && (
+                    <tr className="align-top">
+                      <td colSpan={8} className="pb-2">
+                        <CorrectionTrail fixes={data.corrections.get(c.id) ?? []} people={data.people} />
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 ))}
               </tbody>
             </table>
@@ -399,6 +413,37 @@ export function CustomerPage() {
           </p>
         </Card>
       </div>
+    </div>
+  )
+}
+
+/** M6: the original result of a corrected call, then every correction (who, when, what, why). */
+function CorrectionTrail({ fixes, people }: { fixes: CustomerCorrection[]; people: Map<string, Person> }) {
+  if (fixes.length === 0) return null
+  const first = fixes[0]
+  const describe = (outcome: string, promised: string | null, callback: string | null, note: string | null) =>
+    [
+      outcomeLabel({ outcome }),
+      promised ? `for ${fmtDateTime(promised)}` : '',
+      callback ? `call back ${fmtDateTime(callback)}` : '',
+      note ? `"${note}"` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  return (
+    <div className="space-y-0.5 rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-900">
+      <p>
+        <span className="font-medium">Original:</span>{' '}
+        {describe(first.old_outcome, first.old_promised_at, first.old_callback_at, first.old_note)}
+      </p>
+      {fixes.map((f) => (
+        <p key={f.id}>
+          <span className="font-medium">
+            Corrected {fmtDateTime(f.corrected_at)} by {nameOf(people, f.corrected_by)}:
+          </span>{' '}
+          {describe(f.new_outcome, f.new_promised_at, f.new_callback_at, f.new_note)} · reason: {f.reason}
+        </p>
+      ))}
     </div>
   )
 }

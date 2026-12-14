@@ -68,6 +68,7 @@ export function CallsExportPage() {
         'Contact',
         'Number dialed',
         'Result',
+        'Corrected (was)',
         'Promised for',
         'Call back at',
         'Note',
@@ -83,6 +84,7 @@ export function CallsExportPage() {
         contactLabel(c),
         c.phone_dialed ?? '',
         outcomeLabel(c),
+        c.original_outcome ? outcomeLabel({ outcome: c.original_outcome }) : '',
         promisedFor(c),
         callBackAt(c),
         c.note ?? '',
@@ -92,7 +94,7 @@ export function CallsExportPage() {
       // SheetJS is loaded only when someone downloads (same as the upload screen).
       const XLSX = await import('xlsx')
       const ws = XLSX.utils.aoa_to_sheet([header, ...body])
-      ws['!cols'] = [12, 9, 12, 13, 24, 8, 10, 14, 26, 18, 18, 40, 11].map((wch) => ({ wch }))
+      ws['!cols'] = [12, 9, 12, 13, 24, 8, 10, 14, 26, 22, 18, 18, 40, 11].map((wch) => ({ wch }))
       const wb = XLSX.utils.book_new()
       XLSX.utils.book_append_sheet(wb, ws, 'Calls')
       XLSX.writeFile(wb, `calls_${caller?.username ?? 'all-callers'}_${from}_to_${to}.xlsx`)
