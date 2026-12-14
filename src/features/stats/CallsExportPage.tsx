@@ -8,7 +8,8 @@ import { Button, Card, Spinner } from '../../shared/components'
 import { karachiToday } from '../../shared/lib/dueDates'
 import { loadCallers, loadCalls } from './exportApi'
 import type { ExportCaller } from './exportApi'
-import { contactLabel, estMinutes, fmtDate, fmtTime, outcomeLabel, promisedFor } from './callLabels'
+import { callBackAt, contactLabel, estMinutes, fmtDate, fmtTime, outcomeLabel, promisedFor } from '../../shared/lib/callLabels'
+import { CustomerSearch } from '../customers/CustomerSearch'
 import { CallsPdfReport, groupByCustomer } from './CallsPdfReport'
 import type { CustomerGroup } from './CallsPdfReport'
 
@@ -68,6 +69,7 @@ export function CallsExportPage() {
         'Number dialed',
         'Result',
         'Promised for',
+        'Call back at',
         'Note',
         'Est. minutes',
       ]
@@ -82,6 +84,7 @@ export function CallsExportPage() {
         c.phone_dialed ?? '',
         outcomeLabel(c),
         promisedFor(c),
+        callBackAt(c),
         c.note ?? '',
         estMinutes(c),
       ])
@@ -89,7 +92,7 @@ export function CallsExportPage() {
       // SheetJS is loaded only when someone downloads (same as the upload screen).
       const XLSX = await import('xlsx')
       const ws = XLSX.utils.aoa_to_sheet([header, ...body])
-      ws['!cols'] = [12, 9, 12, 13, 24, 8, 10, 14, 22, 18, 40, 11].map((wch) => ({ wch }))
+      ws['!cols'] = [12, 9, 12, 13, 24, 8, 10, 14, 26, 18, 18, 40, 11].map((wch) => ({ wch }))
       const wb = XLSX.utils.book_new()
       XLSX.utils.book_append_sheet(wb, ws, 'Calls')
       XLSX.writeFile(wb, `calls_${caller?.username ?? 'all-callers'}_${from}_to_${to}.xlsx`)
@@ -113,6 +116,8 @@ export function CallsExportPage() {
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-bold text-slate-800">Reports</h1>
+
+      <CustomerSearch />
 
       <Card className="space-y-4">
         <div>
