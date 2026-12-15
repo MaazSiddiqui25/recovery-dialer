@@ -13,6 +13,7 @@ import { CallsExportPage } from '../features/stats/CallsExportPage'
 import { StatsPage } from '../features/stats/StatsPage'
 import { CustomerPage } from '../features/customers/CustomerPage'
 import { TemplatesPage } from '../features/contacts/TemplatesPage'
+import { ChecksPage } from '../features/checks/ChecksPage'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -45,6 +46,7 @@ export const router = createBrowserRouter([
       { path: 'reports', element: <CallsExportPage /> },
       { path: 'stats', element: <StatsPage /> },
       { path: 'customers/:accountNo', element: <CustomerPage /> },
+      { path: 'checks', element: <ChecksPage /> },
       { index: true, element: <AdminHomePage /> },
             // ---- Admin routes (Yousuf) ----
       { path: 'templates', element: <TemplatesPage /> },

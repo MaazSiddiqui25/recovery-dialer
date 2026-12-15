@@ -7,6 +7,7 @@ import { Button, Card, Spinner } from '../../shared/components'
 import { karachiToday, shortDate } from '../../shared/lib/dueDates'
 import { loadStats } from './statsApi'
 import type { CallerStats } from './statsApi'
+import { ChecksSummary } from '../checks/ChecksSummary'
 
 const money = (n: number) => `Rs ${Math.round(n).toLocaleString('en-PK')}`
 const pct = (a: number, b: number) => (b > 0 ? `${Math.round((a / b) * 100)}%` : '–')
@@ -158,6 +159,8 @@ export function StatsPage() {
           </table>
         )}
       </Card>
+
+      {!badRange && <ChecksSummary from={from} to={to} />}
 
       <Card className="space-y-1 text-xs text-slate-500">
         <p><b>Calls</b>: customer and guarantor calls logged in the range (repo claims and WhatsApp aren't calls). <b>Picked up</b>: every result except no answer, blocked and wrong number.</p>
