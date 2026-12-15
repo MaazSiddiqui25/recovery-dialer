@@ -49,6 +49,11 @@ export function AccountPage() {
     void load()
   }, [load])
 
+  // M7c: re-read the pending call when another customer's card opens in the same screen.
+  useEffect(() => {
+    setPending(getPendingCall(userId))
+  }, [accountNo, userId])
+
   
   // Y3c: WhatsApp reminder text, loaded once; the built-in text is used if it can't be loaded.
   const [reminder, setReminder] = useState(FALLBACK_REMINDER)
@@ -77,6 +82,8 @@ export function AccountPage() {
   }
 
   const pendingHere = pending?.accountNo === accountNo ? pending : null
+  // M7c (Maaz, manual 5.13): while another customer's call has no result, Call is locked here.
+  const lockedBy = pending && pending.accountNo !== accountNo ? pending : null
 
   function afterOutcome() {
     clearPendingCall()
@@ -145,7 +152,23 @@ export function AccountPage() {
             />
           )}
 
-                   <PhoneNumbers
+          {lockedBy && (
+            <Card className="space-y-1 border-l-4 border-amber-500 bg-amber-50">
+              <p className="font-semibold text-amber-900">
+                Save the result of your call to {lockedBy.customerName ?? lockedBy.accountNo} first
+              </p>
+              <p className="text-sm text-amber-800">Calls are locked until that call has a result.</p>
+              <Link
+                to={`/caller/account/${encodeURIComponent(lockedBy.accountNo)}`}
+                className="inline-block text-sm font-semibold text-emerald-700 underline"
+              >
+                Open {lockedBy.customerName ?? lockedBy.accountNo}
+              </Link>
+            </Card>
+          )}
+
+          <PhoneNumbers
+            locked={!!lockedBy}
             accountNo={accountNo}
             omsPhones={[account.phone, account.phone2]}
             onCall={startCall}
@@ -158,7 +181,7 @@ export function AccountPage() {
             }}
           />
 
-          <Guarantors accountNo={accountNo} onCall={startCall} />
+          <Guarantors accountNo={accountNo} onCall={startCall} locked={!!lockedBy} />
 
           <RepoClaimButton
             accountNo={accountNo}

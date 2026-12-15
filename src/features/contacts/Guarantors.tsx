@@ -20,9 +20,11 @@ const EMPTY: GuarantorInput = { name: '', phone: '', relation: '', relationNote:
 export function Guarantors({
   accountNo,
   onCall,
+  locked = false,
 }: {
   accountNo: string
   onCall: (phone: string, guarantor: Guarantor) => void
+  locked?: boolean // M7c: another customer's call isn't logged yet, so Call is off
 }) {
   const [list, setList] = useState<Guarantor[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -104,13 +106,22 @@ export function Guarantors({
               <p className="font-medium text-slate-800">{g.name}</p>
               <p className="text-xs text-slate-500">{relationLabel(g)}</p>
             </div>
-            <a
-              href={`tel:${g.phone}`}
-              onClick={() => onCall(g.phone, g)}
-              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-sky-700 font-bold text-white active:bg-sky-800"
-            >
-              📞 Call guarantor {g.phone}
-            </a>
+            {locked ? (
+              <span
+                aria-disabled="true"
+                className="flex min-h-12 w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-slate-200 font-bold text-slate-500"
+              >
+                📞 Call guarantor {g.phone}
+              </span>
+            ) : (
+              <a
+                href={`tel:${g.phone}`}
+                onClick={() => onCall(g.phone, g)}
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-sky-700 font-bold text-white active:bg-sky-800"
+              >
+                📞 Call guarantor {g.phone}
+              </a>
+            )}
             <div className="flex justify-end gap-4 text-xs">
               {confirmRemove === g.id ? (
                 <>

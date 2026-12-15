@@ -28,12 +28,14 @@ export function PhoneNumbers({
   onCall,
     whatsAppHref,
   onWhatsApp,
+  locked = false,
 }: {
   accountNo: string
   omsPhones: (string | null | undefined)[]
   onCall: (phone: string) => void
     whatsAppHref?: (phone: string) => string
   onWhatsApp?: (phone: string) => void
+  locked?: boolean // M7c: another customer's call isn't logged yet, so Call is off (WhatsApp still works)
 }) {
   const [rows, setRows] = useState<AccountPhone[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -99,13 +101,22 @@ export function PhoneNumbers({
 
       {inUse.map((l) => (
         <div key={l.phone} className="space-y-1">
-          <a
-            href={`tel:${l.phone}`}
-            onClick={() => onCall(l.phone)}
-            className="flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 text-lg font-bold text-white active:bg-emerald-700"
-          >
-            📞 Call {l.phone}
-          </a>
+          {locked ? (
+            <span
+              aria-disabled="true"
+              className="flex min-h-14 w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-slate-200 text-lg font-bold text-slate-500"
+            >
+              📞 Call {l.phone}
+            </span>
+          ) : (
+            <a
+              href={`tel:${l.phone}`}
+              onClick={() => onCall(l.phone)}
+              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 text-lg font-bold text-white active:bg-emerald-700"
+            >
+              📞 Call {l.phone}
+            </a>
+          )}
           <div className="flex items-center justify-between gap-2 px-1 text-xs text-slate-500">
             <span>
               {l.fromOms ? 'From OMS' : `Added ${formatDate(l.addedAt)}`}
