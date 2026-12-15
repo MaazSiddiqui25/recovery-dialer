@@ -343,6 +343,82 @@ export type Database = {
           },
         ]
       }
+      call_checks: {
+        Row: {
+          account_no: string
+          call_id: number
+          caller_id: string
+          check_date: string
+          checked_at: string | null
+          checked_by: string | null
+          id: number
+          note: string | null
+          picked_at: string
+          result: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          account_no: string
+          call_id: number
+          caller_id: string
+          check_date: string
+          checked_at?: string | null
+          checked_by?: string | null
+          id?: never
+          note?: string | null
+          picked_at?: string
+          result?: string | null
+        }
+        Update: {
+          account_no?: string
+          call_id?: number
+          caller_id?: string
+          check_date?: string
+          checked_at?: string | null
+          checked_by?: string | null
+          id?: never
+          note?: string | null
+          picked_at?: string
+          result?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "call_checks_account_no_fkey"
+            columns: ["account_no"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["account_no"]
+          },
+          {
+            foreignKeyName: "call_checks_account_no_fkey"
+            columns: ["account_no"]
+            isOneToOne: false
+            referencedRelation: "caller_queue"
+            referencedColumns: ["account_no"]
+          },
+          {
+            foreignKeyName: "call_checks_call_id_fkey"
+            columns: ["call_id"]
+            isOneToOne: true
+            referencedRelation: "calls"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "call_checks_caller_id_fkey"
+            columns: ["caller_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "call_checks_checked_by_fkey"
+            columns: ["checked_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       call_corrections: {
         Row: {
           account_no: string
@@ -1154,6 +1230,14 @@ export type Database = {
         Returns: Json
       }
       normalize_phone: { Args: { p_raw: string }; Returns: string }
+      pick_spot_checks: {
+        Args: { p_day: string; p_per_caller?: number }
+        Returns: number
+      }
+      record_spot_check: {
+        Args: { p_check_id: number; p_note?: string; p_result: string }
+        Returns: undefined
+      }
       reject_repo: {
         Args: { p_account_no: string; p_reason: string }
         Returns: Json

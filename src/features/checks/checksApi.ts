@@ -76,6 +76,29 @@ export type PaidRow = {
   uploads_after: number
 }
 
+export type SpotResult = 'confirmed' | 'not_called' | 'different_answer' | 'unreachable'
+
+export type SpotRow = {
+  id: number
+  call_id: number
+  account_no: string
+  caller_id: string
+  check_date: string
+  result: SpotResult | null
+  note: string | null
+  checked_at: string | null
+  customer_name: string | null
+  phones: string[] // OMS numbers of the account
+  call: {
+    logged_at: string
+    contact_type: string
+    outcome: string
+    promised_at: string | null
+    phone_dialed: string | null
+    note: string | null
+  } | null
+}
+
 export type CallerCounts = {
   quick: number
   quick_of: number // talked results with a Call tap in the range
@@ -83,6 +106,8 @@ export type CallerCounts = {
   paid_checked: number // seen + not_seen
   not_called: number
   stuck: number
+  spot_failed: number // M7b: not_called + different_answer
+  spot_checked: number // checked, except unreachable
 }
 
 export type ChecksData = {
@@ -92,6 +117,7 @@ export type ChecksData = {
   notCalled: NotCalledRow[]
   stuck: StuckRow[]
   paid: PaidRow[]
+  spot: SpotRow[]
 }
 
 async function pageAll<T>(make: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T[]> {
@@ -375,7 +401,59 @@ export async function loadChecks(from: string, to: string): Promise<ChecksData> 
     notCalled: notCalledList(accounts, recent, older, today),
     stuck: stuckList(accounts, recent, today),
     paid: await paidList(rangeCalls, confirmed),
+    spot: await loadSpotChecks(from, to),
   }
+}
+
+// ---- M7b: spot-checks (manual 5.13 "M7b") ----
+
+const SPOT_COLS =
+  'id, call_id, account_no, caller_id, check_date, result, note, checked_at, calls(logged_at, contact_type, outcome, promised_at, phone_dialed, note), accounts(customer_name, phone, phone2)'
+
+type SpotDb = Omit<SpotRow, 'customer_name' | 'phones' | 'call'> & {
+  calls: SpotRow['call'] | SpotRow['call'][]
+  accounts: { customer_name: string | null; phone: string | null; phone2: string | null } | null
+}
+
+/** Spot-checks picked for days in the range, plus older ones not checked yet. Newest day first. */
+export async function loadSpotChecks(from: string, to: string): Promise<SpotRow[]> {
+  const [inRange, open] = await Promise.all([
+    pageAll<SpotDb>((a, b) =>
+      supabase.from('call_checks').select(SPOT_COLS).gte('check_date', from).lte('check_date', to).order('id').range(a, b),
+    ),
+    pageAll<SpotDb>((a, b) =>
+      supabase.from('call_checks').select(SPOT_COLS).lt('check_date', from).is('result', null).order('id').range(a, b),
+    ),
+  ])
+  return [...inRange, ...open]
+    .map((r) => {
+      const acc = one(r.accounts as unknown as SpotDb['accounts'] | NonNullable<SpotDb['accounts']>[])
+      return {
+        id: r.id,
+        call_id: r.call_id,
+        account_no: r.account_no,
+        caller_id: r.caller_id,
+        check_date: r.check_date,
+        result: r.result,
+        note: r.note,
+        checked_at: r.checked_at,
+        customer_name: acc?.customer_name ?? null,
+        phones: [acc?.phone, acc?.phone2].filter((p): p is string => !!p),
+        call: one(r.calls as SpotRow['call'] | SpotRow['call'][]),
+      }
+    })
+    .sort((x, y) => y.check_date.localeCompare(x.check_date) || x.id - y.id)
+}
+
+export async function pickSpotChecks(day: string, perCaller = 5): Promise<number> {
+  const { data, error } = await supabase.rpc('pick_spot_checks', { p_day: day, p_per_caller: perCaller })
+  if (error) throw new Error(error.message)
+  return Number(data ?? 0)
+}
+
+export async function recordSpotCheck(id: number, result: SpotResult, note: string | null) {
+  const { error } = await supabase.rpc('record_spot_check', { p_check_id: id, p_result: result, p_note: note as string })
+  if (error) throw new Error(error.message)
 }
 
 /** Per-caller numbers for the Stats page (same data as the Checks tabs, so both always agree). */
@@ -384,7 +462,7 @@ export function countByCaller(d: ChecksData): Map<string, CallerCounts> {
   const get = (id: string) => {
     let c = m.get(id)
     if (!c) {
-      c = { quick: 0, quick_of: 0, paid_unseen: 0, paid_checked: 0, not_called: 0, stuck: 0 }
+      c = { quick: 0, quick_of: 0, paid_unseen: 0, paid_checked: 0, not_called: 0, stuck: 0, spot_failed: 0, spot_checked: 0 }
       m.set(id, c)
     }
     return c
@@ -397,6 +475,12 @@ export function countByCaller(d: ChecksData): Map<string, CallerCounts> {
   }
   for (const r of d.notCalled) get(r.caller_id).not_called++
   for (const r of d.stuck) get(r.caller_id).stuck++
+  for (const r of d.spot) {
+    if (!r.result || r.result === 'unreachable') continue
+    // only days inside the range count (older unchecked rows are listed but have no result)
+    get(r.caller_id).spot_checked++
+    if (r.result === 'not_called' || r.result === 'different_answer') get(r.caller_id).spot_failed++
+  }
   return m
 }
 

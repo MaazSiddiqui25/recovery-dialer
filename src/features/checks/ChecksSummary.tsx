@@ -35,7 +35,7 @@ export function ChecksSummary({ from, to }: { from: string; to: string }) {
       <div className="px-3 pt-3">
         <h2 className="font-semibold text-slate-800">Checks</h2>
         <p className="text-xs text-slate-500">
-          Too quick and Paid not seen use the dates above; Not called and Stuck are as of now (who holds the customer
+          Too quick, Paid not seen and Spot-checks use the dates above; Not called and Stuck are as of now (who holds the customer
           today). Tap a number to see the customers on the Checks page.
         </p>
       </div>
@@ -53,13 +53,14 @@ export function ChecksSummary({ from, to }: { from: string; to: string }) {
               <th className="px-3 py-2 font-medium">Paid not seen</th>
               <th className="px-3 py-2 font-medium">Not called {NOT_CALLED_DAYS}+ days</th>
               <th className="px-3 py-2 font-medium">Stuck</th>
+              <th className="px-3 py-2 font-medium">Spot-checks failed</th>
             </tr>
           </thead>
           <tbody>
             {data.callers
               .filter((c) => c.active || data.counts.has(c.id))
               .map((c) => {
-                const n = data.counts.get(c.id) ?? { quick: 0, quick_of: 0, paid_unseen: 0, paid_checked: 0, not_called: 0, stuck: 0 }
+                const n = data.counts.get(c.id) ?? { quick: 0, quick_of: 0, paid_unseen: 0, paid_checked: 0, not_called: 0, stuck: 0, spot_failed: 0, spot_checked: 0 }
                 return (
                   <tr key={c.id} className="border-t border-slate-100">
                     <td className="px-3 py-2 font-medium text-slate-800">{c.full_name || c.username}</td>
@@ -81,6 +82,11 @@ export function ChecksSummary({ from, to }: { from: string; to: string }) {
                     <td className="px-3 py-2">
                       <Link to={link('stuck', c.username)} className="underline">
                         {n.stuck}
+                      </Link>
+                    </td>
+                    <td className="px-3 py-2">
+                      <Link to={link('spot', c.username)} className={n.spot_failed > 0 ? 'text-red-700 underline' : 'underline'}>
+                        {n.spot_failed} of {n.spot_checked} checked
                       </Link>
                     </td>
                   </tr>

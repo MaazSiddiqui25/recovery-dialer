@@ -1,5 +1,5 @@
 // M7a (Maaz): Checks page /admin/checks (manual 5.13). Read-only lists that make fake or skipped
-// calls easy to spot. Tabs: Too quick · Not called · Stuck · Paid not seen (Spot-checks come in M7b).
+// calls easy to spot. Tabs: Too quick · Not called · Stuck · Paid not seen · Spot-checks (M7b).
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -16,13 +16,15 @@ import {
   loadChecks,
 } from './checksApi'
 import type { ChecksData, PaidState } from './checksApi'
+import { SpotChecksTab } from './SpotChecksTab'
 
-type Tab = 'quick' | 'not_called' | 'stuck' | 'paid_unseen'
+type Tab = 'quick' | 'not_called' | 'stuck' | 'paid_unseen' | 'spot'
 const TABS: { key: Tab; label: string; range: boolean }[] = [
   { key: 'quick', label: 'Too quick', range: true },
   { key: 'not_called', label: `Not called ${NOT_CALLED_DAYS}+ days`, range: false },
   { key: 'stuck', label: 'Stuck', range: false },
   { key: 'paid_unseen', label: 'Paid not seen', range: true },
+  { key: 'spot', label: 'Spot-checks', range: true },
 ]
 
 const money = (n: number | null) => (n === null ? '–' : `Rs ${Math.round(n).toLocaleString('en-PK')}`)
@@ -89,12 +91,14 @@ export function ChecksPage() {
     not_called: mine(data.notCalled),
     stuck: mine(data.stuck),
     paid_unseen: mine(data.paid),
+    spot: mine(data.spot),
   }
   const counts: Record<Tab, number> = {
     quick: lists?.quick.length ?? 0,
     not_called: lists?.not_called.length ?? 0,
     stuck: lists?.stuck.length ?? 0,
     paid_unseen: lists?.paid_unseen.filter((r) => r.state === 'not_seen').length ?? 0,
+    spot: lists?.spot.filter((r) => !r.result).length ?? 0,
   }
   const isRange = TABS.find((t) => t.key === tab)!.range
 
@@ -230,6 +234,8 @@ export function ChecksPage() {
               r.tried_guarantor ? 'Yes' : <span key="g" className="text-amber-700">No</span>,
             ])}
           />
+        ) : tab === 'spot' ? (
+          <SpotChecksTab rows={lists.spot} today={today} nameOf={nameOf} onChanged={() => void load()} />
         ) : (
           <Table
             empty="No 'Paid' results in these dates."
@@ -261,6 +267,7 @@ const EXPLAIN: Record<Tab, string> = {
   quick: `Talked results (promised, paid, other, and guarantor answers) saved less than ${QUICK_SECONDS} seconds after tapping Call. The time includes dialing and ringing, so a real conversation can't fit. No answer, blocked and wrong number are left out.`,
   not_called: `Due today, Unpaid and behind customers (assigned now) whose last customer or guarantor call, by anyone, was ${NOT_CALLED_DAYS} or more days ago, or never. Paid customers, new sales and customers not behind are left out. Shows who holds them now.`,
   stuck: `Customers (not paid) whose last ${STUCK_CALLS} calls in the last ${STUCK_WINDOW_DAYS} days were all no answer, blocked or wrong number. Try a guarantor, plan a field visit, or give the customer to another caller on the customer page.`,
+  spot: 'Spot-checks: a few random calls per caller for a day. Call the customer and record what they say. The count on the tab is how many are left to check (older unchecked days stay listed).',
   paid_unseen: `Every "Paid" result in these dates, checked against the OMS uploads: "Not seen" = ${PAID_UPLOADS_NEEDED} uploads after the call and the balance didn't go down. Only works if the export is uploaded every day. The count on the tab is "Not seen" only.`,
 }
 
