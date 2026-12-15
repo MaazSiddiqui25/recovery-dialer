@@ -10,6 +10,7 @@ import { loadCallers, loadCalls } from './exportApi'
 import type { ExportCaller } from './exportApi'
 import { callBackAt, contactLabel, estMinutes, fmtDate, fmtTime, outcomeLabel, promisedFor } from '../../shared/lib/callLabels'
 import { CustomerSearch } from '../customers/CustomerSearch'
+import { BackupCard } from './BackupCard'
 import { CallsPdfReport, groupByCustomer } from './CallsPdfReport'
 import type { CustomerGroup } from './CallsPdfReport'
 
@@ -201,6 +202,8 @@ export function CallsExportPage() {
         {message && <p className="text-sm text-slate-700">{message}</p>}
         {error && <p className="text-sm text-red-600">{error}</p>}
       </Card>
+
+      <BackupCard />
 
       {report && <CallsPdfReport groups={report.groups} title={report.title} madeAt={report.madeAt} />}
     </div>
