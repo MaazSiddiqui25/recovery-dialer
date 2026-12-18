@@ -136,6 +136,7 @@ export type CustomerAccount = {
   phone2: string | null
   branch: string | null
   dealer_name: string | null
+  product_name: string | null // M11
   oms_status: string | null
   oms_comment: string | null
   installment_amount: number | null
@@ -216,7 +217,7 @@ export type CustomerData = {
 }
 
 const ACCOUNT_COLS =
-  'account_no, customer_name, phone, phone2, branch, dealer_name, oms_status, oms_comment, installment_amount, remaining_balance, arrears, next_due_date, first_installment_due, is_active'
+  'account_no, customer_name, phone, phone2, branch, dealer_name, product_name, oms_status, oms_comment, installment_amount, remaining_balance, arrears, next_due_date, first_installment_due, is_active'
 
 /** Every call of the account, newest first, read 1000 at a time (no limit). */
 async function loadCalls(accountNo: string): Promise<CustomerCall[]> {

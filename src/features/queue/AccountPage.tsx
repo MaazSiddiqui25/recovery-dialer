@@ -129,6 +129,9 @@ export function AccountPage() {
             <div>
               <p className="text-xl font-bold text-slate-800">{account.customer_name ?? 'Unknown customer'}</p>
               <p className="text-sm text-slate-500">{account.account_no}</p>
+              {account.product_name && (
+                <p className="mt-1 text-base font-semibold text-slate-700">📱 {account.product_name}</p>
+              )}
             </div>
             <p className="text-2xl font-bold text-red-600">Behind {formatPKR(account.arrears)}</p>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
