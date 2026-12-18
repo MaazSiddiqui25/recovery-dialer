@@ -13,7 +13,9 @@ import { Guarantors } from '../contacts/Guarantors'
 import { GuarantorOutcomePanel } from '../contacts/GuarantorOutcomePanel'
 import type { Guarantor } from '../contacts/guarantorsApi'
 import {
+  FALLBACK_GUARANTOR,
   FALLBACK_REMINDER,
+  WHATSAPP_GUARANTOR,
   WHATSAPP_REMINDER,
   fetchTemplate,
   fillTemplate,
@@ -57,10 +59,16 @@ export function AccountPage() {
   
   // Y3c: WhatsApp reminder text, loaded once; the built-in text is used if it can't be loaded.
   const [reminder, setReminder] = useState(FALLBACK_REMINDER)
+  const [guarantorText, setGuarantorText] = useState(FALLBACK_GUARANTOR) // M9
   useEffect(() => {
     fetchTemplate(WHATSAPP_REMINDER)
       .then((t) => {
         if (t?.body) setReminder(t.body)
+      })
+      .catch(() => {})
+    fetchTemplate(WHATSAPP_GUARANTOR)
+      .then((t) => {
+        if (t?.body) setGuarantorText(t.body)
       })
       .catch(() => {})
   }, [])
@@ -181,7 +189,18 @@ export function AccountPage() {
             }}
           />
 
-          <Guarantors accountNo={accountNo} onCall={startCall} locked={!!lockedBy} />
+          <Guarantors
+            accountNo={accountNo}
+            onCall={startCall}
+            locked={!!lockedBy}
+            whatsAppHref={(g) => whatsappLink(g.phone, fillTemplate(guarantorText, { ...reminderValues(account), guarantor: g.name }))}
+            onWhatsApp={(g) => {
+              if (!userId) return
+              logWhatsAppOpened(accountNo, userId, g.phone, `Guarantor: ${g.name}`)
+                .then(() => setHistoryKey((k) => k + 1))
+                .catch(() => {})
+            }}
+          />
 
           <RepoClaimButton
             accountNo={accountNo}

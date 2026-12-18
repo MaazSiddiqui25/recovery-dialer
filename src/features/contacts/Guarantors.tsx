@@ -21,10 +21,14 @@ export function Guarantors({
   accountNo,
   onCall,
   locked = false,
+  whatsAppHref,
+  onWhatsApp,
 }: {
   accountNo: string
   onCall: (phone: string, guarantor: Guarantor) => void
-  locked?: boolean // M7c: another customer's call isn't logged yet, so Call is off
+  locked?: boolean // M7c: another customer's call isn't logged yet, so Call is off (WhatsApp still works)
+  whatsAppHref?: (guarantor: Guarantor) => string // M9: WhatsApp link for this guarantor
+  onWhatsApp?: (guarantor: Guarantor) => void
 }) {
   const [list, setList] = useState<Guarantor[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -106,6 +110,8 @@ export function Guarantors({
               <p className="font-medium text-slate-800">{g.name}</p>
               <p className="text-xs text-slate-500">{relationLabel(g)}</p>
             </div>
+            <div className="flex gap-2">
+            <div className="min-w-0 flex-1">
             {locked ? (
               <span
                 aria-disabled="true"
@@ -122,6 +128,20 @@ export function Guarantors({
                 📞 Call guarantor {g.phone}
               </a>
             )}
+            </div>
+            {whatsAppHref && (
+              <a
+                href={whatsAppHref(g)}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => onWhatsApp?.(g)}
+                aria-label={`WhatsApp ${g.name}`}
+                className="flex min-h-12 shrink-0 items-center justify-center gap-1 rounded-xl bg-[#25D366] px-4 font-bold text-white active:brightness-90"
+              >
+                💬 WhatsApp
+              </a>
+            )}
+            </div>
             <div className="flex justify-end gap-4 text-xs">
               {confirmRemove === g.id ? (
                 <>

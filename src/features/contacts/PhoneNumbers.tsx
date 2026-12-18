@@ -101,6 +101,8 @@ export function PhoneNumbers({
 
       {inUse.map((l) => (
         <div key={l.phone} className="space-y-1">
+          <div className="flex gap-2">
+          <div className="min-w-0 flex-1">
           {locked ? (
             <span
               aria-disabled="true"
@@ -117,22 +119,25 @@ export function PhoneNumbers({
               📞 Call {l.phone}
             </a>
           )}
+          </div>
+          {whatsAppHref && (
+            <a
+              href={whatsAppHref(l.phone)}
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => onWhatsApp?.(l.phone)}
+              aria-label={`WhatsApp ${l.phone}`}
+              className="flex min-h-14 shrink-0 items-center justify-center gap-1 rounded-xl bg-[#25D366] px-4 font-bold text-white active:brightness-90"
+            >
+              💬 WhatsApp
+            </a>
+          )}
+          </div>
           <div className="flex items-center justify-between gap-2 px-1 text-xs text-slate-500">
             <span>
               {l.fromOms ? 'From OMS' : `Added ${formatDate(l.addedAt)}`}
               {l.note ? ` · ${l.note}` : ''}
             </span>
-                        {whatsAppHref && confirming !== l.phone && (
-              <a
-                href={whatsAppHref(l.phone)}
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => onWhatsApp?.(l.phone)}
-                className="ml-auto font-semibold text-emerald-700 underline"
-              >
-                WhatsApp
-              </a>
-            )}
             {confirming === l.phone ? (
               <span className="flex items-center gap-3">
                 <button
