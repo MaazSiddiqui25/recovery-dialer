@@ -240,6 +240,7 @@ export type Database = {
           oms_status: string | null
           phone: string | null
           phone2: string | null
+          product_name: string | null
           remaining_balance: number | null
           updated_at: string
         }
@@ -260,6 +261,7 @@ export type Database = {
           oms_status?: string | null
           phone?: string | null
           phone2?: string | null
+          product_name?: string | null
           remaining_balance?: number | null
           updated_at?: string
         }
@@ -279,6 +281,7 @@ export type Database = {
           oms_status?: string | null
           phone?: string | null
           phone2?: string | null
+          product_name?: string | null
           remaining_balance?: number | null
           updated_at?: string
         }

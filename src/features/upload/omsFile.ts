@@ -19,6 +19,7 @@ export const COLUMN_MAP = {
   next_due_date: 'NextDueDate',
   oms_comment: 'Comment',
   first_installment_due: 'FirstInstallmentDue', // optional (M2f)
+  product_name: 'ProductName', // optional (M11): phone model, shown on the customer card
 } as const
 
 export type MergeKey = keyof typeof COLUMN_MAP

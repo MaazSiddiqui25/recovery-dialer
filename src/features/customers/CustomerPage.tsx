@@ -202,6 +202,7 @@ export function CustomerPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <p className="mb-2 font-semibold text-slate-800">Details</p>
+          <Row label="Phone model">{a.product_name || '—'}</Row>
           <Row label="Branch">{a.branch || '—'}</Row>
           <Row label="Dealer">{a.dealer_name || '—'}</Row>
           <Row label="OMS status">{a.oms_status || '—'}</Row>
