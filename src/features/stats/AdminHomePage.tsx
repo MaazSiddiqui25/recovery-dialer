@@ -70,6 +70,15 @@ function assignLink(params: { status?: string; owner?: string }): string {
   return `/admin/assign${s ? `?${s}` : ''}`
 }
 
+/** M10: the numbers open the customer list (each row opens the customer page); same filters. */
+function listLink(params: { status?: string; owner?: string }): string {
+  const q = new URLSearchParams()
+  if (params.status) q.set('status', params.status)
+  if (params.owner) q.set('owner', params.owner)
+  const s = q.toString()
+  return `/admin/customer-list${s ? `?${s}` : ''}`
+}
+
 export function AdminHomePage() {
   const [accounts, setAccounts] = useState<DashAccount[]>([])
   const [callers, setCallers] = useState<DashCaller[]>([])
@@ -241,18 +250,18 @@ export function AdminHomePage() {
           </Link>
         </div>
         <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4 lg:grid-cols-7">
-          <Tile to={assignLink({ status: 'due_today' })} value={totals.due_today} label="Due today" tone="amber" />
-          <Tile to={assignLink({ status: 'unpaid' })} value={totals.unpaid} label="Unpaid" tone="red" />
-          <Tile to={assignLink({ status: 'due_later' })} value={totals.due_later} label="Due later" tone="slate" />
+          <Tile to={listLink({ status: 'due_today' })} value={totals.due_today} label="Due today" tone="amber" />
+          <Tile to={listLink({ status: 'unpaid' })} value={totals.unpaid} label="Unpaid" tone="red" />
+          <Tile to={listLink({ status: 'due_later' })} value={totals.due_later} label="Due later" tone="slate" />
           <Tile
-            to={assignLink({ status: 'paid' })}
+            to={listLink({ status: 'paid' })}
             value={totals.paid}
             label={`Paid${dueThisMonth > 0 ? ` (${Math.round((totals.paid * 100) / dueThisMonth)}%)` : ''}`}
             tone="green"
           />
-          <Tile to={assignLink({ status: 'new_sales' })} value={totals.new_sales} label="New sales (next month)" tone="slate" />
-          <Tile to={assignLink({ owner: 'unassigned' })} value={unassigned} label="Unassigned" tone={unassigned ? 'amber' : 'slate'} />
-          <Tile to={assignLink({ status: 'behind' })} value={money(totals.behindAmount)} label="Total behind" tone="red" small />
+          <Tile to={listLink({ status: 'new_sales' })} value={totals.new_sales} label="New sales (next month)" tone="slate" />
+          <Tile to={listLink({ owner: 'unassigned' })} value={unassigned} label="Unassigned" tone={unassigned ? 'amber' : 'slate'} />
+          <Tile to={listLink({ status: 'behind' })} value={money(totals.behindAmount)} label="Total behind" tone="red" small />
         </div>
         <p className="text-xs text-slate-500">
           {dueThisMonth} customers have an installment this month. Due today + Unpaid + Due later + Paid + New sales ={' '}
@@ -302,25 +311,25 @@ export function AdminHomePage() {
                         {seen.text}
                       </div>
                     </td>
-                    <NumCell to={assignLink({ owner })} value={n.total} />
-                    <NumCell to={assignLink({ owner, status: 'due_today' })} value={n.due_today} className="text-amber-700" />
-                    <NumCell to={assignLink({ owner, status: 'unpaid' })} value={n.unpaid} className="text-red-700" />
+                    <NumCell to={listLink({ owner })} value={n.total} />
+                    <NumCell to={listLink({ owner, status: 'due_today' })} value={n.due_today} className="text-amber-700" />
+                    <NumCell to={listLink({ owner, status: 'unpaid' })} value={n.unpaid} className="text-red-700" />
                     <td className="p-2 text-right">
-                      <Link to={assignLink({ owner, status: 'due_later' })} className="underline decoration-slate-300">
+                      <Link to={listLink({ owner, status: 'due_later' })} className="underline decoration-slate-300">
                         {n.due_later}
                       </Link>
                       {n.new_sales > 0 && (
                         <Link
-                          to={assignLink({ owner, status: 'new_sales' })}
+                          to={listLink({ owner, status: 'new_sales' })}
                           className="ml-1 text-xs text-slate-500 underline decoration-slate-300"
                         >
                           +{n.new_sales} new
                         </Link>
                       )}
                     </td>
-                    <NumCell to={assignLink({ owner, status: 'paid' })} value={n.paid} className="text-emerald-700" />
+                    <NumCell to={listLink({ owner, status: 'paid' })} value={n.paid} className="text-emerald-700" />
                     <td className="p-2 text-right">
-                      <Link to={assignLink({ owner, status: 'behind' })} className="underline decoration-slate-300">
+                      <Link to={listLink({ owner, status: 'behind' })} className="underline decoration-slate-300">
                         {money(n.behindAmount)}
                       </Link>
                     </td>
