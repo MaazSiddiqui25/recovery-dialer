@@ -12,11 +12,19 @@ import type { Database } from '../../types/database'
 type CallInsert = Database['public']['Tables']['calls']['Insert']
 
 export const WHATSAPP_REMINDER = 'whatsapp_reminder'
+/** M9 (Maaz): message to a guarantor about the customer's installment. {guarantor} = guarantor's name. */
+export const WHATSAPP_GUARANTOR = 'whatsapp_guarantor'
 
 /** Used only if the template can't be loaded (e.g. no network for a moment). */
 export const FALLBACK_REMINDER =
   'Assalam o Alaikum {name}, Qist Bazaar ki taraf se yaad-dehani: aap ki qist {amount} ki tareekh {due_date} hai. ' +
   'Barah-e-karam waqt par adaigi kar dein. Agar aap adaigi kar chuke hain to is message ko nazar-andaz kar dein. Shukriya.'
+
+/** Used until the admin saves a guarantor text on /admin/templates, or if it can't be loaded. */
+export const FALLBACK_GUARANTOR =
+  'Assalam o Alaikum {guarantor}, Qist Bazaar ki taraf se: aap {name} ke zaamin (guarantor) hain. ' +
+  'Un ki qist {amount} ki tareekh {due_date} hai. Barah-e-karam unhein waqt par adaigi ki yaad dila dein. ' +
+  'Agar adaigi ho chuki hai to is message ko nazar-andaz kar dein. Shukriya.'
 
 export type Template = Database['public']['Tables']['message_templates']['Row']
 
@@ -32,10 +40,14 @@ export async function saveTemplate(key: string, body: string): Promise<void> {
   if (error) throw new Error(error.message)
 }
 
-export type ReminderValues = { name: string; amount: string; due_date: string }
+export type ReminderValues = { name: string; amount: string; due_date: string; guarantor?: string }
 
 export function fillTemplate(body: string, v: ReminderValues): string {
-  return body.replaceAll('{name}', v.name).replaceAll('{amount}', v.amount).replaceAll('{due_date}', v.due_date)
+  return body
+    .replaceAll('{name}', v.name)
+    .replaceAll('{amount}', v.amount)
+    .replaceAll('{due_date}', v.due_date)
+    .replaceAll('{guarantor}', v.guarantor ?? '')
 }
 
 /**
@@ -68,13 +80,15 @@ export function whatsappLink(phone: string, text: string): string {
   return `https://wa.me/92${phone.replace(/^0/, '')}?text=${encodeURIComponent(text)}`
 }
 
-export async function logWhatsAppOpened(accountNo: string, callerId: string, phone: string): Promise<void> {
+/** note: M9 writes "Guarantor: <name>" for a WhatsApp to a guarantor, so the history shows who got it. */
+export async function logWhatsAppOpened(accountNo: string, callerId: string, phone: string, note?: string): Promise<void> {
   const row: CallInsert = {
     account_no: accountNo,
     caller_id: callerId,
     contact_type: 'whatsapp',
     outcome: 'whatsapp_opened',
     phone_dialed: phone,
+    note: note ?? null,
   }
   const { error } = await supabase.from('calls').insert(row)
   if (error) throw new Error(error.message)
