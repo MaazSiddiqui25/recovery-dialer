@@ -3,6 +3,7 @@
 // guarantors, every call with the caller's real name, repo history and payments seen in the uploads.
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { modelName } from '../../shared/lib/productName'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { Badge, Button, Card, Spinner } from '../../shared/components'
@@ -202,7 +203,7 @@ export function CustomerPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <p className="mb-2 font-semibold text-slate-800">Details</p>
-          <Row label="Phone model">{a.product_name || '—'}</Row>
+          <Row label="Phone model">{modelName(a.product_name) || '—'}</Row>
           <Row label="Branch">{a.branch || '—'}</Row>
           <Row label="Dealer">{a.dealer_name || '—'}</Row>
           <Row label="OMS status">{a.oms_status || '—'}</Row>

@@ -18,7 +18,7 @@ import {
 // M9 (Maaz): a second text for guarantors (key 'whatsapp_guarantor'). Until the admin saves it,
 // callers get the built-in text; the first Save creates the row (admin may insert, no migration).
 
-const EXAMPLE = { name: 'Muhammad Ali', amount: 'Rs 4,500', due_date: '15 Dec', guarantor: 'Ahmed Khan' }
+const EXAMPLE = { name: 'Muhammad Ali', amount: 'Rs 4,500', due_date: '15 Dec', guarantor: 'Ahmed Khan', model: 'Infinix Smart 20 4-128' }
 
 export function TemplatesPage() {
   return (
@@ -28,11 +28,12 @@ export function TemplatesPage() {
         templateKey={WHATSAPP_REMINDER}
         fallback={FALLBACK_REMINDER}
         title="WhatsApp reminder (customer)"
-        placeholders={['{name}', '{amount}', '{due_date}']}
+        placeholders={['{name}', '{model}', '{amount}', '{due_date}']}
         help={
           <>
             Sent by callers from the customer's numbers. <code>{'{name}'}</code> = customer name, <code>{'{amount}'}</code> =
-            amount behind (or the monthly installment if not behind), <code>{'{due_date}'}</code> = this month's due date.
+            amount behind (or the monthly installment if not behind), <code>{'{due_date}'}</code> = this month's due date,{' '}
+            <code>{'{model}'}</code> = phone model from OMS (without "Mall-"; "mobile" if unknown).
           </>
         }
       />
@@ -40,11 +41,12 @@ export function TemplatesPage() {
         templateKey={WHATSAPP_GUARANTOR}
         fallback={FALLBACK_GUARANTOR}
         title="WhatsApp to a guarantor"
-        placeholders={['{guarantor}', '{name}', '{amount}', '{due_date}']}
+        placeholders={['{guarantor}', '{name}', '{model}', '{amount}', '{due_date}']}
         help={
           <>
             Sent by callers from a guarantor's WhatsApp link. <code>{'{guarantor}'}</code> = guarantor's name,{' '}
-            <code>{'{name}'}</code> = customer name, <code>{'{amount}'}</code> and <code>{'{due_date}'}</code> as above.
+            <code>{'{name}'}</code> = customer name, <code>{'{model}'}</code>, <code>{'{amount}'}</code> and{' '}
+            <code>{'{due_date}'}</code> as above.
           </>
         }
       />
