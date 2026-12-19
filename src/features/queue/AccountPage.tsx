@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { modelName } from '../../shared/lib/productName'
 import { Link, useParams } from 'react-router'
 import { Button, Card, EmptyState, Spinner } from '../../shared/components'
 import { formatDate, formatPKR } from '../../shared/lib/format'
@@ -129,8 +130,8 @@ export function AccountPage() {
             <div>
               <p className="text-xl font-bold text-slate-800">{account.customer_name ?? 'Unknown customer'}</p>
               <p className="text-sm text-slate-500">{account.account_no}</p>
-              {account.product_name && (
-                <p className="mt-1 text-base font-semibold text-slate-700">📱 {account.product_name}</p>
+              {modelName(account.product_name) && (
+                <p className="mt-1 text-base font-semibold text-slate-700">📱 {modelName(account.product_name)}</p>
               )}
             </div>
             <p className="text-2xl font-bold text-red-600">Behind {formatPKR(account.arrears)}</p>
