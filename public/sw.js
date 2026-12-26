@@ -1,16 +1,134 @@
-// Minimal service worker so Android Chrome treats the site as an installable app.
-// It does NOT cache anything: every request still goes to the network,
-// so callers always see fresh data (offline mode is out of scope).
+// Service worker: makes Android Chrome treat the site as an installable app, and (M16, Maaz,
+// manual 5.16) stops the black / "not responding" screen on launch.
+//
+// Why the black screen happened: every page load went through fetch(); when the phone's network
+// blipped while waking up (after unlocking, or coming back from a call) that fetch failed and the
+// browser got a network error instead of the app. Now:
+// - every request of our own site is tried 3 times (now, after 0.5 s, after 1.5 s);
+// - page loads always go to the network first (so a new version arrives at once); the last good
+//   page is kept, and shown only if all 3 tries fail. The app then starts and loads its data
+//   from Supabase as usual (with the Retry boxes if the network is still down);
+// - the app's own build files (/assets/..., their names change with every build) are kept after
+//   the first load, so the saved page can start, and reopening is faster (M15's cache rule);
+// - customer data (Supabase) is never cached here: it is not our own site, so it isn't touched.
+
+const PAGE_CACHE = 'recovery-dialer-page-v1'
+const ASSET_CACHE = 'recovery-dialer-assets-v1'
+const PAGE_KEY = '/__last-good-page'
+const RETRY_DELAYS_MS = [500, 1500]
 
 self.addEventListener('install', () => self.skipWaiting())
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
+self.addEventListener('activate', (event) =>
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== PAGE_CACHE && k !== ASSET_CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  ),
+)
 
 self.addEventListener('fetch', (event) => {
   const req = event.request
   // Only our own pages and files; leave Supabase and other sites alone.
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return
-  event.respondWith(fetch(req))
+  const path = new URL(req.url).pathname
+  if (req.mode === 'navigate') event.respondWith(page(req))
+  else if (path.startsWith('/assets/')) event.respondWith(asset(req))
+  else event.respondWith(fetchWithRetry(req).catch(() => Response.error()))
 })
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** fetch, tried again twice if the network fails (a server answer, even an error, is not retried). */
+async function fetchWithRetry(req) {
+  try {
+    return await fetch(req)
+  } catch (err) {
+    let last = err
+    for (const ms of RETRY_DELAYS_MS) {
+      await wait(ms)
+      try {
+        return await fetch(req)
+      } catch (e) {
+        last = e
+      }
+    }
+    throw last
+  }
+}
+
+/** Page load: network first (3 tries); if all fail, the last good page; if none, a small "offline" page. */
+async function page(req) {
+  try {
+    const res = await fetchWithRetry(req)
+    const type = res.headers.get('content-type') || ''
+    if (res.ok && type.includes('text/html')) {
+      const copy = res.clone()
+      savePage(copy).catch(() => {})
+    }
+    return res
+  } catch {
+    try {
+      const saved = await (await caches.open(PAGE_CACHE)).match(PAGE_KEY)
+      if (saved) return saved
+    } catch {
+      // cache not available: fall through
+    }
+    return offlinePage()
+  }
+}
+
+/** Keep this page, and drop saved build files it doesn't use (old builds). */
+async function savePage(res) {
+  const html = await res.text()
+  const pages = await caches.open(PAGE_CACHE)
+  await pages.put(PAGE_KEY, new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } }))
+  const used = new Set((html.match(/\/assets\/[^"'\s)]+/g) || []).map((p) => new URL(p, self.location.origin).href))
+  if (used.size === 0) return
+  const assets = await caches.open(ASSET_CACHE)
+  const keys = await assets.keys()
+  // Keep files the page uses, and files loaded later by it (lazy pages, fonts): only drop
+  // files that were saved more than 2 days before and aren't in this page.
+  await Promise.all(
+    keys.map(async (k) => {
+      if (used.has(k.url)) return
+      const r = await assets.match(k)
+      const savedAt = Number(r && r.headers.get('x-saved-at')) || 0
+      if (Date.now() - savedAt > 2 * 24 * 60 * 60 * 1000) await assets.delete(k)
+    }),
+  )
+}
+
+/** Build files: from the saved copy if we have it (names change with every build), else the network. */
+async function asset(req) {
+  const assets = await caches.open(ASSET_CACHE).catch(() => null)
+  const hit = assets && (await assets.match(req))
+  if (hit) return hit
+  try {
+    const res = await fetchWithRetry(req)
+    if (res.ok && assets) {
+      const body = await res.clone().blob()
+      const headers = new Headers(res.headers)
+      headers.set('x-saved-at', String(Date.now()))
+      assets.put(req, new Response(body, { status: res.status, headers })).catch(() => {})
+    }
+    return res
+  } catch {
+    return Response.error()
+  }
+}
+
+function offlinePage() {
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Recovery Dialer</title></head>
+<body style="font-family:system-ui,sans-serif;background:#f8fafc;color:#0f172a;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0">
+<div style="text-align:center;padding:24px;max-width:320px">
+<p style="font-size:18px;font-weight:600;margin:0 0 8px">Can't reach the server</p>
+<p style="color:#475569;margin:0 0 20px">Check the internet and tap Retry.</p>
+<button onclick="location.reload()" style="background:#047857;color:#fff;border:0;border-radius:12px;padding:12px 28px;font-size:16px;font-weight:600">Retry</button>
+</div></body></html>`
+  return new Response(html, { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } })
+}
 
 
 // ---- Y4a: callback reminders (push notifications) ----
