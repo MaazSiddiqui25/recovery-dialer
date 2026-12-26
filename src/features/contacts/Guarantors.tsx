@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { friendlyError, SLOW_SAVE_MESSAGE } from '../../shared/lib/requestErrors'
 import { Button, Card } from '../../shared/components'
 import {
   RELATIONS,
   addGuarantor,
-  fetchGuarantors,
   relationLabel,
   removeGuarantor,
   updateGuarantor,
@@ -20,35 +19,27 @@ const EMPTY: GuarantorInput = { name: '', phone: '', relation: '', relationNote:
 
 export function Guarantors({
   accountNo,
+  guarantors,
+  onChanged,
   onCall,
   locked = false,
   whatsAppHref,
   onWhatsApp,
 }: {
   accountNo: string
+  guarantors: Guarantor[] // M14: from the customer card's one request (incl. removed ones)
+  onChanged: () => Promise<void> // M14: reloads the card after a change
   onCall: (phone: string, guarantor: Guarantor) => void
   locked?: boolean // M7c: another customer's call isn't logged yet, so Call is off (WhatsApp still works)
   whatsAppHref?: (guarantor: Guarantor) => string // M9: WhatsApp link for this guarantor
   onWhatsApp?: (guarantor: Guarantor) => void
 }) {
-  const [list, setList] = useState<Guarantor[]>([])
+  const list = guarantors.filter((g) => g.active)
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState<number | 'new' | null>(null) // guarantor id, a new one, or none
   const [form, setForm] = useState<GuarantorInput>(EMPTY)
   const [saving, setSaving] = useState(false)
   const [confirmRemove, setConfirmRemove] = useState<number | null>(null)
-
-  const load = useCallback(async () => {
-    try {
-      setList(await fetchGuarantors(accountNo))
-    } catch (e) {
-      setError(friendlyError(e, 'Could not load the guarantors.'))
-    }
-  }, [accountNo])
-
-  useEffect(() => {
-    void load()
-  }, [load])
 
   function openForm(g?: Guarantor) {
     setError(null)
@@ -76,7 +67,7 @@ export function Guarantors({
       if (editing === 'new') await addGuarantor(accountNo, input)
       else if (typeof editing === 'number') await updateGuarantor(editing, input)
       setEditing(null)
-      await load()
+      await onChanged()
     } catch (e) {
       setError(friendlyError(e, 'Could not save the guarantor.', SLOW_SAVE_MESSAGE))
     } finally {
@@ -90,7 +81,7 @@ export function Guarantors({
     try {
       await removeGuarantor(id)
       setConfirmRemove(null)
-      await load()
+      await onChanged()
     } catch (e) {
       setError(friendlyError(e, 'Could not remove the guarantor.', SLOW_SAVE_MESSAGE))
     } finally {

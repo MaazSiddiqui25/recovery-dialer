@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { friendlyError } from '../../shared/lib/requestErrors'
-import { Badge, Button, Card, Spinner } from '../../shared/components'
+import { Badge, Button, Card } from '../../shared/components'
 import { formatDateTime } from '../../shared/lib/format'
 import { fetchCalls, type Call } from './accountApi'
 import { OUTCOME_LABELS } from './label'
@@ -11,8 +11,8 @@ import { canCorrect, loadCorrections, type CallCorrection } from '../outcomes/co
 // Shows "You" or "Earlier caller" (callers can't read other callers' profiles).
 // M6 (Maaz, manual 5.12): the caller can correct her own customer / guarantor calls ("Correct" button);
 // a corrected call shows "Corrected" and what it was before.
-
-const PAGE = 20
+// M14 (Maaz, manual 5.16): the latest 20 calls and their corrections come with the customer card
+// (caller_card); only "Show all calls" loads more here.
 
 const CONTACT_LABELS: Record<string, string> = {
   customer: 'Customer',
@@ -23,30 +23,34 @@ const CONTACT_LABELS: Record<string, string> = {
 export function CallHistory({
   accountNo,
   currentUserId,
-  refreshKey,
+  calls: latestCalls,
+  hasMore: latestHasMore,
+  corrections: latestCorrections,
+  onChanged,
 }: {
   accountNo: string
   currentUserId: string | null
-  refreshKey: number
+  calls: Call[] // latest calls from the card, newest first
+  hasMore: boolean
+  corrections: Map<number, CallCorrection[]>
+  onChanged: () => Promise<void> // reloads the card after a correction
 }) {
-  const [calls, setCalls] = useState<Call[]>([])
-  const [corrections, setCorrections] = useState<Map<number, CallCorrection[]>>(new Map())
   const [correctingId, setCorrectingId] = useState<number | null>(null)
-  const [reloadKey, setReloadKey] = useState(0) // bumped after a correction
   const [showAll, setShowAll] = useState(false)
-  const [loading, setLoading] = useState(true)
+  const [tries, setTries] = useState(0) // tapping Show all again after an error retries
+  const [all, setAll] = useState<{ calls: Call[]; corrections: Map<number, CallCorrection[]> } | null>(null)
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // "Show all calls": load every call; again whenever the card's calls change (new result, correction).
   useEffect(() => {
+    if (!showAll) return
     let cancelled = false
     setLoading(true)
     setError(null)
-    // One extra row tells us whether there are more than PAGE calls.
-    Promise.all([fetchCalls(accountNo, showAll ? undefined : PAGE + 1), loadCorrections(accountNo)])
+    Promise.all([fetchCalls(accountNo), loadCorrections(accountNo)])
       .then(([rows, fixes]) => {
-        if (cancelled) return
-        setCalls(rows)
-        setCorrections(fixes)
+        if (!cancelled) setAll({ calls: rows, corrections: fixes })
       })
       .catch((e) => {
         if (!cancelled) setError(friendlyError(e, 'Could not load the call history.'))
@@ -57,24 +61,20 @@ export function CallHistory({
     return () => {
       cancelled = true
     }
-  }, [accountNo, showAll, refreshKey, reloadKey])
+  }, [accountNo, showAll, latestCalls, tries])
 
-  const hasMore = !showAll && calls.length > PAGE
-  const visible = showAll ? calls : calls.slice(0, PAGE)
+  const calls = all ?? { calls: latestCalls, corrections: latestCorrections }
+  const corrections = calls.corrections
+  const visible = calls.calls
+  const hasMore = !all && latestHasMore
 
   return (
     <Card className="space-y-2">
       <p className="font-semibold text-slate-800">Call history</p>
 
-      {loading && calls.length === 0 && (
-        <div className="flex justify-center py-4 text-emerald-600">
-          <Spinner className="h-6 w-6" />
-        </div>
-      )}
-
       {error && <p className="text-sm text-red-600">{error}</p>}
 
-      {!loading && !error && calls.length === 0 && <p className="text-sm text-slate-500">No calls yet</p>}
+      {visible.length === 0 && <p className="text-sm text-slate-500">No calls yet</p>}
 
       {visible.length > 0 && (
         <ul>
@@ -104,7 +104,7 @@ export function CallHistory({
                   onCancel={() => setCorrectingId(null)}
                   onSaved={() => {
                     setCorrectingId(null)
-                    setReloadKey((k) => k + 1)
+                    void onChanged()
                   }}
                 />
               ) : (
@@ -124,7 +124,10 @@ export function CallHistory({
       )}
 
       {hasMore && (
-        <Button variant="secondary" className="w-full" onClick={() => setShowAll(true)}>
+        <Button variant="secondary" className="w-full" loading={loading} onClick={() => {
+          setShowAll(true)
+          setTries((t) => t + 1)
+        }}>
           Show all calls
         </Button>
       )}

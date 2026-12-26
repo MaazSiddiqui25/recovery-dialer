@@ -353,3 +353,23 @@ export async function loadPromisesDue(today: string): Promise<DuePromise[]> {
     return a.promised_at.localeCompare(b.promised_at)
   })
 }
+
+// ---- M14 (Maaz, manual 5.16): "App speed · today" ----
+
+export type AppSpeed = {
+  user_id: string
+  name: string
+  queue_ms: number | null // typical (median) queue load
+  card_ms: number | null // typical (median) customer card load
+  save_ms: number | null // typical (median) save
+  timeouts: number
+  logins_expired: number
+  unsent_retries: number
+}
+
+/** One row per user who used the app today (Pakistan time). */
+export async function loadAppSpeed(): Promise<AppSpeed[]> {
+  const { data, error } = await supabase.rpc('app_speed_today')
+  if (error) throw new Error(error.message)
+  return (data ?? []) as AppSpeed[]
+}

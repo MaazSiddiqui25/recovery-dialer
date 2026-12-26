@@ -295,6 +295,45 @@ export type Database = {
           },
         ]
       }
+      app_events: {
+        Row: {
+          created_at: string
+          detail: string | null
+          happened_at: string
+          id: number
+          kind: string
+          ms: number | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          detail?: string | null
+          happened_at?: string
+          id?: never
+          kind: string
+          ms?: number | null
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          detail?: string | null
+          happened_at?: string
+          id?: never
+          kind?: string
+          ms?: number | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "app_events_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       assignments: {
         Row: {
           account_no: string
@@ -590,6 +629,7 @@ export type Database = {
           call_started_at: string | null
           callback_at: string | null
           caller_id: string
+          client_id: string | null
           contact_type: Database["public"]["Enums"]["contact_type"]
           guarantor_id: number | null
           id: number
@@ -605,6 +645,7 @@ export type Database = {
           call_started_at?: string | null
           callback_at?: string | null
           caller_id: string
+          client_id?: string | null
           contact_type: Database["public"]["Enums"]["contact_type"]
           guarantor_id?: number | null
           id?: never
@@ -619,6 +660,7 @@ export type Database = {
           call_started_at?: string | null
           callback_at?: string | null
           caller_id?: string
+          client_id?: string | null
           contact_type?: Database["public"]["Enums"]["contact_type"]
           guarantor_id?: number | null
           id?: never
@@ -1139,6 +1181,19 @@ export type Database = {
         Args: { p_account_no: string; p_note: string }
         Returns: Json
       }
+      app_speed_today: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          card_ms: number
+          logins_expired: number
+          name: string
+          queue_ms: number
+          save_ms: number
+          timeouts: number
+          unsent_retries: number
+          user_id: string
+        }[]
+      }
       assign_accounts: {
         Args: { p_account_nos: string[]; p_caller_id: string }
         Returns: Json
@@ -1167,6 +1222,7 @@ export type Database = {
           username: string
         }[]
       }
+      caller_card: { Args: { p_account_no: string }; Returns: Json }
       caller_stats: {
         Args: { p_from: string; p_to: string }
         Returns: {

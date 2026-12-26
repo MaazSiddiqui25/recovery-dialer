@@ -3,6 +3,7 @@
 // Part b (M3b-dash + M4a-dash): repo numbers, online / last seen, today's calls and promises.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { AppSpeedBox } from './AppSpeedBox'
 import { Link } from 'react-router'
 import { Button, Card, Spinner } from '../../shared/components'
 import { hasInstallmentThisMonth, karachiToday, monthStatus } from '../../shared/lib/dueDates'
@@ -406,6 +407,8 @@ export function AdminHomePage() {
           onClose={() => setOpenList(null)}
         />
       )}
+
+      <AppSpeedBox refreshKey={updatedAt?.getTime() ?? 0} />
     </div>
   )
 }
