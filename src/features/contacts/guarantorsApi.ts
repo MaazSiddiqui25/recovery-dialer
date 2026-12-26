@@ -1,5 +1,6 @@
 import { supabase } from '../../shared/lib/supabase'
 import type { Database } from '../../types/database'
+import { submitCall } from '../outcomes/unsentCalls'
 
 // Y3b: guarantors (manual 5.3). Read directly (row-level security: only the caller's assigned
 // accounts); added, edited and removed only through three database functions, which keep the history.
@@ -98,6 +99,5 @@ export async function logGuarantorCall(input: {
     call_started_at: input.callStartedAt,
     callback_at: input.callbackAt ?? null,
   }
-  const { error } = await supabase.from('calls').insert(row)
-  if (error) throw new Error(error.message)
+  await submitCall(row) // M14b: sent in the background (outcomes/unsentCalls.ts)
 }

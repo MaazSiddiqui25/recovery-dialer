@@ -14,6 +14,7 @@ import {
 } from '../../shared/lib/dueDates'
 import { fetchQueue, type QueueRow } from './queueApi'
 import { readQueueCache, writeQueueCache } from './queueCache'
+import { UnsentBox } from '../outcomes/UnsentBox'
 import { OUTCOME_LABELS } from './label'
 import { getPendingCall } from './pendingCall'
 import { PendingCallBanner } from './PendingCallBanner'
@@ -241,6 +242,8 @@ export function QueuePage() {
           {session && <ReminderPrompt userId={session.user.id} />}
         </div>
       )}
+
+      {session && <UnsentBox userId={session.user.id} />}
 
       {/* Y1f: search by name, phone number or account number, and filter by due date */}
       <div className="flex items-center gap-2 md:max-w-xl">

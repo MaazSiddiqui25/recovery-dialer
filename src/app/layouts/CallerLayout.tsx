@@ -2,6 +2,7 @@ import { Link, Outlet } from 'react-router'
 import { useAuth } from '../../shared/lib/authContext'
 import { usePresenceHeartbeat } from '../usePresenceHeartbeat'
 import { InAppReminder } from '../../features/callbacks/InAppReminder'
+import { unsentCalls } from '../../features/outcomes/unsentCalls'
 
 // Caller pages: forest-green header (logo, title, caller's initials, sign out), page, credits footer.
 
@@ -12,8 +13,17 @@ function initials(name: string) {
 
 export function CallerLayout() {
   usePresenceHeartbeat()
-  const { profile, signOut } = useAuth()
+  const { profile, session, signOut } = useAuth()
   const name = profile?.full_name ?? profile?.username ?? ''
+  // M14b: results still on the phone are kept for this caller's next login, but ask first.
+  function askSignOut() {
+    const waiting = unsentCalls(session?.user.id).filter((c) => !c.refused).length
+    if (waiting > 0) {
+      const what = waiting === 1 ? '1 result is' : `${waiting} results are`
+      if (!window.confirm(`${what} not sent yet. They will be sent the next time you log in. Sign out anyway?`)) return
+    }
+    void signOut()
+  }
   return (
     <div className="flex min-h-dvh flex-col bg-slate-100">
       <header className="sticky top-0 z-20 bg-emerald-700 text-white">
@@ -31,7 +41,7 @@ export function CallerLayout() {
             </span>
             <button
               type="button"
-              onClick={signOut}
+              onClick={askSignOut}
               aria-label="Sign out"
               title="Sign out"
               className="flex h-10 w-10 items-center justify-center rounded-full text-emerald-100 hover:bg-white/10 active:bg-white/20"

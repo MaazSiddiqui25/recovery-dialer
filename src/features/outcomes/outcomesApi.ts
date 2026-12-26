@@ -1,8 +1,9 @@
-import { supabase } from '../../shared/lib/supabase'
+import { submitCall } from './unsentCalls'
 import type { Database } from '../../types/database'
 
 // Y2a: one call outcome = one NEW row in `calls` (append-only; nothing is ever updated).
 // Customer outcomes only (manual 5.1), never repo_claim (that comes only from RepoClaimButton).
+// M14b: sent in the background (unsentCalls.ts); returns as soon as the result is on the phone.
 
 type CallInsert = Database['public']['Tables']['calls']['Insert']
 
@@ -29,6 +30,5 @@ export async function logCustomerCall(input: {
     call_started_at: input.callStartedAt,
     callback_at: input.callbackAt ?? null,
   }
-  const { error } = await supabase.from('calls').insert(row)
-  if (error) throw new Error(error.message)
+  await submitCall(row)
 }
