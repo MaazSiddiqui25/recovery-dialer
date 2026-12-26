@@ -5,7 +5,9 @@ import { modelName } from '../../shared/lib/productName'
 import { Link, useParams } from 'react-router'
 import { Card, EmptyState, Spinner } from '../../shared/components'
 import { formatDate, formatPKR } from '../../shared/lib/format'
-import { fetchAccount, type Account } from './accountApi'
+import type { Account } from './accountApi'
+import { fetchCard, rememberedCard, type CardData } from './cardApi'
+import { cachedQueueRow } from './queueCache'
 import { CallHistory } from './CallHistory'
 import { clearPendingCall, getPendingCall, savePendingCall, type PendingCall } from './pendingCall'
 import { OutcomePanel } from '../outcomes/OutcomePanel'
@@ -18,63 +20,71 @@ import type { Guarantor } from '../contacts/guarantorsApi'
 import {
   FALLBACK_GUARANTOR,
   FALLBACK_REMINDER,
-  WHATSAPP_GUARANTOR,
-  WHATSAPP_REMINDER,
-  fetchTemplate,
   fillTemplate,
   logWhatsAppOpened,
   reminderValues,
   whatsappLink,
 } from '../contacts/whatsapp'
 
+// M14 (Maaz, manual 5.16): the whole card comes in ONE request (caller_card). The top of the card
+// shows at once from the queue's saved copy; the Call buttons appear with the card data, so a number
+// marked "not in use" is never shown as callable. A customer opened before in this session shows at
+// once from memory and is refreshed in the background.
+
 export function AccountPage() {
   const { accountNo = '' } = useParams()
-  const [account, setAccount] = useState<Account | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
   const { session } = useAuth()
   const userId = session?.user.id ?? null
+  const [card, setCard] = useState<CardData | null>(() => rememberedCard(userId, accountNo))
+  const [notFound, setNotFound] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null) // couldn't load and nothing to show
+  const [stale, setStale] = useState<string | null>(null) // couldn't refresh; showing the last data
   const [pending, setPending] = useState<PendingCall | null>(() => getPendingCall(userId))
-  // Bumped after a new call (outcome or repo claim) so the call history reloads.
-  const [historyKey, setHistoryKey] = useState(0)
+  const account = card?.account ?? null
 
   const load = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
-      setAccount(await fetchAccount(accountNo))
+      const fresh = await fetchCard(userId, accountNo)
+      setCard(fresh)
+      setNotFound(!fresh)
+      setStale(null)
     } catch (e) {
-      setError(friendlyError(e, 'Could not load this customer.'))
+      const message = friendlyError(e, 'Could not load this customer.')
+      if (rememberedCard(userId, accountNo)) setStale(message)
+      else setError(message)
     } finally {
       setLoading(false)
     }
-  }, [accountNo])
+  }, [userId, accountNo])
 
+  // Another customer opened in the same screen: show what we have for it at once, then load.
   useEffect(() => {
+    setCard(rememberedCard(userId, accountNo))
+    setNotFound(false)
+    setStale(null)
     void load()
+  }, [load, userId, accountNo])
+
+  /** After a change on the card (result, number, guarantor, repo, WhatsApp): reload it. Never throws. */
+  const refresh = useCallback(async () => {
+    await load()
   }, [load])
+
+  // The top of the card while it loads: this session's card, else the queue's saved row.
+  const top: Partial<Account> | null =
+    account ?? (cachedQueueRow(userId, accountNo) as unknown as Partial<Account> | null)
 
   // M7c: re-read the pending call when another customer's card opens in the same screen.
   useEffect(() => {
     setPending(getPendingCall(userId))
   }, [accountNo, userId])
 
-  
-  // Y3c: WhatsApp reminder text, loaded once; the built-in text is used if it can't be loaded.
-  const [reminder, setReminder] = useState(FALLBACK_REMINDER)
-  const [guarantorText, setGuarantorText] = useState(FALLBACK_GUARANTOR) // M9
-  useEffect(() => {
-    fetchTemplate(WHATSAPP_REMINDER)
-      .then((t) => {
-        if (t?.body) setReminder(t.body)
-      })
-      .catch(() => {})
-    fetchTemplate(WHATSAPP_GUARANTOR)
-      .then((t) => {
-        if (t?.body) setGuarantorText(t.body)
-      })
-      .catch(() => {})
-  }, [])
+  // Y3c / M9: WhatsApp texts come with the card; the built-in texts are used if none is saved.
+  const reminder = card?.templates.whatsapp_reminder ?? FALLBACK_REMINDER
+  const guarantorText = card?.templates.whatsapp_guarantor ?? FALLBACK_GUARANTOR
 
   // Save the pending call BEFORE the dialer opens (the tel: link opens it right after).
   function startCall(phone: string, guarantor?: Guarantor) {
@@ -99,7 +109,7 @@ export function AccountPage() {
   function afterOutcome() {
     clearPendingCall()
     setPending(null)
-    setHistoryKey((k) => k + 1)
+    void refresh()
   }
 
   return (
@@ -108,63 +118,76 @@ export function AccountPage() {
         ‹ Back to queue
       </Link>
 
-      {loading && (
-        <div className="flex justify-center py-12 text-emerald-600">
-          <Spinner className="h-8 w-8" />
-        </div>
-      )}
-
-      {!loading && error && (
-        <Card>
-          <RetryBox title="Couldn't load this customer" message={error} onRetry={() => void load()} />
-        </Card>
-      )}
-
-      {!loading && !error && !account && (
+      {notFound && !loading && (
         <Card>
           <EmptyState title="Customer not found" message="This account doesn't exist or isn't assigned to you." />
         </Card>
       )}
 
-      {!loading && !error && account && (
-        <>
+      {!notFound && top && (
           <Card className="space-y-3">
             <div>
-              <p className="text-xl font-bold text-slate-800">{account.customer_name ?? 'Unknown customer'}</p>
-              <p className="text-sm text-slate-500">{account.account_no}</p>
-              {modelName(account.product_name) && (
-                <p className="mt-1 text-base font-semibold text-slate-700">📱 {modelName(account.product_name)}</p>
+              <p className="text-xl font-bold text-slate-800">{top.customer_name ?? 'Unknown customer'}</p>
+              <p className="text-sm text-slate-500">{top.account_no ?? accountNo}</p>
+              {modelName(top.product_name) && (
+                <p className="mt-1 text-base font-semibold text-slate-700">📱 {modelName(top.product_name)}</p>
               )}
             </div>
-            <p className="text-2xl font-bold text-red-600">Behind {formatPKR(account.arrears)}</p>
+            <p className="text-2xl font-bold text-red-600">Behind {formatPKR(top.arrears)}</p>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-              <Detail label="Monthly installment" value={formatPKR(account.installment_amount)} />
-              <Detail label="Remaining balance" value={formatPKR(account.remaining_balance)} />
-              <Detail label="Next due" value={formatDate(account.next_due_date)} />
-              <Detail label="Branch" value={account.branch ?? '—'} />
-              <Detail label="Dealer" value={account.dealer_name ?? '—'} />
-              <Detail label="OMS status" value={account.oms_status ?? '—'} />
+              <Detail label="Monthly installment" value={formatPKR(top.installment_amount)} />
+              <Detail label="Remaining balance" value={formatPKR(top.remaining_balance)} />
+              <Detail label="Next due" value={formatDate(top.next_due_date)} />
+              <Detail label="Branch" value={top.branch ?? '—'} />
+              <Detail label="Dealer" value={top.dealer_name ?? '—'} />
+              <Detail label="OMS status" value={top.oms_status ?? '—'} />
             </dl>
-            {account.oms_comment && <p className="rounded-lg bg-slate-50 p-2 text-sm text-slate-600">{account.oms_comment}</p>}
+            {top.oms_comment && <p className="rounded-lg bg-slate-50 p-2 text-sm text-slate-600">{top.oms_comment}</p>}
           </Card>
+      )}
 
-          {pendingHere && userId && pendingHere.guarantorId == null && (
-            <OutcomePanel
-              accountNo={accountNo}
-              callerId={userId}
-              call={pendingHere}
-              onSaved={afterOutcome}
-            />
-          )}
+      {!card && !notFound && loading && (
+        <div className="flex justify-center py-8 text-emerald-600">
+          <Spinner className="h-8 w-8" />
+        </div>
+      )}
 
-          {pendingHere && userId && pendingHere.guarantorId != null && (
-            <GuarantorOutcomePanel
-              accountNo={accountNo}
-              callerId={userId}
-              call={{ ...pendingHere, guarantorId: pendingHere.guarantorId, guarantorName: pendingHere.guarantorName ?? null }}
-              onSaved={afterOutcome}
-            />
-          )}
+      {!card && !notFound && !loading && error && (
+        <Card>
+          <RetryBox title="Couldn't load this customer" message={error} onRetry={() => void load()} />
+        </Card>
+      )}
+
+      {stale && card && (
+        <div className="flex items-center justify-between gap-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">
+          <p>Couldn't update this card. Showing what was loaded before.</p>
+          <button type="button" onClick={() => void load()} className="shrink-0 font-semibold text-emerald-700 underline">
+            Retry
+          </button>
+        </div>
+      )}
+
+      {/* The result of a call can be saved even while the card loads or can't load. */}
+      {pendingHere && userId && pendingHere.guarantorId == null && (
+        <OutcomePanel
+          accountNo={accountNo}
+          callerId={userId}
+          call={pendingHere}
+          onSaved={afterOutcome}
+        />
+      )}
+
+      {pendingHere && userId && pendingHere.guarantorId != null && (
+        <GuarantorOutcomePanel
+          accountNo={accountNo}
+          callerId={userId}
+          call={{ ...pendingHere, guarantorId: pendingHere.guarantorId, guarantorName: pendingHere.guarantorName ?? null }}
+          onSaved={afterOutcome}
+        />
+      )}
+
+      {card && account && (
+        <>
 
           {lockedBy && (
             <Card className="space-y-1 border-l-4 border-amber-500 bg-amber-50">
@@ -184,39 +207,49 @@ export function AccountPage() {
           <PhoneNumbers
             locked={!!lockedBy}
             accountNo={accountNo}
+            rows={card.phones}
+            onChanged={refresh}
             omsPhones={[account.phone, account.phone2]}
             onCall={startCall}
             whatsAppHref={(p) => whatsappLink(p, fillTemplate(reminder, reminderValues(account)))}
             onWhatsApp={(p) => {
               if (!userId) return
               logWhatsAppOpened(accountNo, userId, p)
-                .then(() => setHistoryKey((k) => k + 1))
+                .then(() => refresh())
                 .catch(() => {})
             }}
           />
 
           <Guarantors
             accountNo={accountNo}
+            guarantors={card.guarantors}
+            onChanged={refresh}
             onCall={startCall}
             locked={!!lockedBy}
             whatsAppHref={(g) => whatsappLink(g.phone, fillTemplate(guarantorText, { ...reminderValues(account), guarantor: g.name }))}
             onWhatsApp={(g) => {
               if (!userId) return
               logWhatsAppOpened(accountNo, userId, g.phone, `Guarantor: ${g.name}`)
-                .then(() => setHistoryKey((k) => k + 1))
+                .then(() => refresh())
                 .catch(() => {})
             }}
           />
 
           <RepoClaimButton
             accountNo={accountNo}
-            onDone={() => {
-              void load()
-              setHistoryKey((k) => k + 1)
-            }}
+            data={{ status: card.repoStatus, steps: card.repoSteps }}
+            onDone={refresh}
           />
 
-          <CallHistory accountNo={accountNo} currentUserId={userId} refreshKey={historyKey} />
+          <CallHistory
+            key={accountNo}
+            accountNo={accountNo}
+            currentUserId={userId}
+            calls={card.calls}
+            hasMore={card.hasMoreCalls}
+            corrections={card.corrections}
+            onChanged={refresh}
+          />
         </>
       )}
     </div>

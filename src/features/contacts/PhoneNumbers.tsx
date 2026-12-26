@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { friendlyError, SLOW_SAVE_MESSAGE } from '../../shared/lib/requestErrors'
 import { Button } from '../../shared/components'
 import { formatDate } from '../../shared/lib/format'
-import { addAccountPhone, fetchAccountPhones, setPhoneStatus, type AccountPhone } from './phonesApi'
+import { addAccountPhone, setPhoneStatus, type AccountPhone } from './phonesApi'
 
 // Y3a: the customer card's numbers (manual 3.2, 11 "Confirmed as already planned in Y3").
 // Call buttons show only numbers in use: numbers added by callers first (newest first), then OMS's.
@@ -25,6 +25,8 @@ function buildLines(omsPhones: string[], rows: AccountPhone[]): Line[] {
 
 export function PhoneNumbers({
   accountNo,
+  rows,
+  onChanged,
   omsPhones,
   onCall,
     whatsAppHref,
@@ -32,14 +34,14 @@ export function PhoneNumbers({
   locked = false,
 }: {
   accountNo: string
+  rows: AccountPhone[] // M14: from the customer card's one request (caller_card)
+  onChanged: () => Promise<void> // M14: reloads the card after a change
   omsPhones: (string | null | undefined)[]
   onCall: (phone: string) => void
     whatsAppHref?: (phone: string) => string
   onWhatsApp?: (phone: string) => void
   locked?: boolean // M7c: another customer's call isn't logged yet, so Call is off (WhatsApp still works)
 }) {
-  const [rows, setRows] = useState<AccountPhone[]>([])
-  const [loadError, setLoadError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null) // phone being changed
   const [confirming, setConfirming] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -47,19 +49,6 @@ export function PhoneNumbers({
   const [newPhone, setNewPhone] = useState('')
   const [newNote, setNewNote] = useState('')
   const [saving, setSaving] = useState(false)
-
-  const load = useCallback(async () => {
-    try {
-      setRows(await fetchAccountPhones(accountNo))
-      setLoadError(null)
-    } catch (e) {
-      setLoadError(friendlyError(e, 'Could not load the added numbers.'))
-    }
-  }, [accountNo])
-
-  useEffect(() => {
-    void load()
-  }, [load])
 
   const oms = [...new Set(omsPhones.filter((p): p is string => !!p))]
   const lines = buildLines(oms, rows)
@@ -72,7 +61,7 @@ export function PhoneNumbers({
     try {
       await setPhoneStatus(accountNo, phone, inUseNow ? 'active' : 'not_in_use')
       setConfirming(null)
-      await load()
+      await onChanged()
     } catch (e) {
       setError(friendlyError(e, 'Could not change the number.', SLOW_SAVE_MESSAGE))
     } finally {
@@ -88,7 +77,7 @@ export function PhoneNumbers({
       setNewPhone('')
       setNewNote('')
       setAdding(false)
-      await load()
+      await onChanged()
     } catch (e) {
       setError(friendlyError(e, 'Could not save the number.', SLOW_SAVE_MESSAGE))
     } finally {
@@ -219,7 +208,7 @@ export function PhoneNumbers({
         </Button>
       )}
 
-      {(error || loadError) && <p className="text-sm text-red-600">{error ?? loadError}</p>}
+      {error && <p className="text-sm text-red-600">{error}</p>}
     </div>
   )
 }

@@ -30,13 +30,26 @@ const dateTimeFmt = new Intl.DateTimeFormat('en-GB', {
   hour12: true,
 })
 
-export function RepoClaimButton({ accountNo, onDone }: { accountNo: string; onDone: () => void }) {
+export function RepoClaimButton({
+  accountNo,
+  onDone,
+  data,
+}: {
+  accountNo: string
+  onDone: () => void | Promise<void>
+  // M14: repo state and steps from the customer card's one request; fetched here only if missing
+  data?: { status: RepoStatus | null; steps: RepoStep[] }
+}) {
   const { session } = useAuth()
   const me = session?.user.id ?? null
 
-  const [status, setStatus] = useState<RepoStatus | null>(null)
-  const [steps, setSteps] = useState<RepoStep[]>([])
-  const [loading, setLoading] = useState(true)
+  const [ownStatus, setStatus] = useState<RepoStatus | null>(null)
+  const [ownSteps, setSteps] = useState<RepoStep[]>([])
+  const [ownLoading, setLoading] = useState(!data)
+  const status = data ? data.status : ownStatus
+  const steps = data ? data.steps : ownSteps
+  const loading = data ? false : ownLoading
+  const external = !!data
   const [error, setError] = useState<string | null>(null)
 
   const [formOpen, setFormOpen] = useState(false)
@@ -44,6 +57,7 @@ export function RepoClaimButton({ accountNo, onDone }: { accountNo: string; onDo
   const [saving, setSaving] = useState(false)
 
   const load = useCallback(async () => {
+    if (external) return // the card reloads it (onDone)
     try {
       const [s, e] = await Promise.all([fetchRepoStatus(accountNo), fetchRepoSteps(accountNo)])
       setStatus(s)
@@ -54,7 +68,7 @@ export function RepoClaimButton({ accountNo, onDone }: { accountNo: string; onDo
     } finally {
       setLoading(false)
     }
-  }, [accountNo])
+  }, [accountNo, external])
 
   useEffect(() => {
     load()
@@ -68,7 +82,7 @@ export function RepoClaimButton({ accountNo, onDone }: { accountNo: string; onDo
       setFormOpen(false)
       setReason('')
       await load()
-      onDone()
+      await onDone()
     } catch (err) {
       setError((err as Error).message)
     } finally {

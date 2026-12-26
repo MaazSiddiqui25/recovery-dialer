@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { RetryBox } from '../../shared/components/RetryBox'
-import { friendlyError } from '../../shared/lib/requestErrors'
+import { friendlyError, recordAppEvent } from '../../shared/lib/requestErrors'
 import { Link, useSearchParams } from 'react-router'
 import { Badge, Button, Card, EmptyState, Spinner } from '../../shared/components'
 import { formatDate, formatDateTime, formatPKR } from '../../shared/lib/format'
@@ -13,6 +13,7 @@ import {
   type MonthStatus,
 } from '../../shared/lib/dueDates'
 import { fetchQueue, type QueueRow } from './queueApi'
+import { readQueueCache, writeQueueCache } from './queueCache'
 import { OUTCOME_LABELS } from './label'
 import { getPendingCall } from './pendingCall'
 import { PendingCallBanner } from './PendingCallBanner'
@@ -80,10 +81,16 @@ function isCallbackDue(row: QueueRow, now: number) {
 export function QueuePage() {
   const { session, profile } = useAuth()
   const [pending, setPending] = useState(() => getPendingCall(session?.user.id))
-  const [rows, setRows] = useState<QueueRow[]>([])
+  const userId = session?.user.id ?? null
+  // M14: start from the phone's saved copy (shown at once), then update it from the server.
+  const [cache] = useState(() => readQueueCache(userId))
+  const [rows, setRows] = useState<QueueRow[]>(() => cache?.rows ?? [])
+  const [savedAt, setSavedAt] = useState<string | null>(() => cache?.savedAt ?? null)
   const [now, setNow] = useState(() => Date.now())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const hasData = savedAt !== null // a list to show: the saved copy or a fresh one
+  const waiting = !hasData // nothing to show yet: dashes and a spinner
 
   // The tab is kept in the address (?tab=unpaid), so Back from a customer returns to the same tab.
   // Unknown or old values (Y1c's "all", "behind") fall back to Due today.
@@ -118,14 +125,18 @@ export function QueuePage() {
     setLoading(true)
     setError(null)
     try {
-      setRows(await fetchQueue())
+      const started = performance.now()
+      const fresh = await fetchQueue()
+      recordAppEvent('queue_load', `${fresh.length} rows`, Math.round(performance.now() - started))
+      setRows(fresh)
+      setSavedAt(writeQueueCache(userId, fresh))
       setNow(Date.now())
     } catch (e) {
       setError(friendlyError(e, 'Could not load the queue.'))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [userId])
 
   useEffect(() => {
     void load()
@@ -205,20 +216,20 @@ export function QueuePage() {
           <div className="flex items-baseline justify-between">
             <p className="text-sm text-emerald-100">Paid this month</p>
             <p className="text-sm font-semibold tabular-nums">
-              {loading ? '–' : `${paidCount} of ${rows.length}`}
+              {waiting ? '–' : `${paidCount} of ${rows.length}`}
             </p>
           </div>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/15">
-            <div className="h-full rounded-full bg-amber-500 transition-all" style={{ width: `${loading ? 0 : paidShare}%` }} />
+            <div className="h-full rounded-full bg-amber-500 transition-all" style={{ width: `${waiting ? 0 : paidShare}%` }} />
           </div>
           <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
             <div>
               <p className="text-emerald-200">Behind in total</p>
-              <p className="font-semibold tabular-nums">{loading ? '–' : formatPKR(behindTotal)}</p>
+              <p className="font-semibold tabular-nums">{waiting ? '–' : formatPKR(behindTotal)}</p>
             </div>
             <div>
               <p className="text-emerald-200">Callbacks due</p>
-              <p className="font-semibold tabular-nums">{loading ? '–' : lists.callbacks.length}</p>
+              <p className="font-semibold tabular-nums">{waiting ? '–' : lists.callbacks.length}</p>
             </div>
           </div>
         </div>
@@ -297,7 +308,7 @@ export function QueuePage() {
       <div role="tablist" hidden={filtering} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pt-2">
         {TABS.map((t) => {
           const active = t.key === tab
-          const count = loading ? '–' : lists[t.key].length
+          const count = waiting ? '–' : lists[t.key].length
           return (
             <button
               key={t.key}
@@ -328,7 +339,7 @@ export function QueuePage() {
       <div className="flex items-end justify-between">
         <div>
           <h2 className="text-lg font-semibold text-slate-900">{listTitle}</h2>
-          {!loading && !error && (
+          {hasData && (
             <p className="text-xs text-slate-500">
               {visible.length} of {rows.length} customers
               {searching ? ` match “${query.trim()}”` : ''}
@@ -350,19 +361,23 @@ export function QueuePage() {
         </button>
       </div>
 
-      {loading && (
+      {hasData && (loading || error) && (
+        <UpdateLine savedAt={savedAt} loading={loading} error={error} onRetry={() => void load()} />
+      )}
+
+      {waiting && loading && (
         <div className="flex justify-center py-12 text-emerald-600">
           <Spinner className="h-8 w-8" />
         </div>
       )}
 
-      {!loading && error && (
+      {waiting && !loading && error && (
         <Card>
           <RetryBox title="Couldn't load your queue" message={error} onRetry={() => void load()} />
         </Card>
       )}
 
-      {!loading && !error && visible.length === 0 && (
+      {hasData && visible.length === 0 && (
         <Card>
           {filtering ? (
             <EmptyState
@@ -384,7 +399,7 @@ export function QueuePage() {
         </Card>
       )}
 
-      {!loading && !error && visible.length > 0 && (
+      {hasData && visible.length > 0 && (
         <ul className="grid gap-2.5 md:grid-cols-2 md:gap-4 xl:grid-cols-3">
           {visible.map((item) => (
             <li key={item.row.account_no ?? ''} className="h-full">
@@ -500,4 +515,30 @@ function RepoTag({ state }: { state: string | null }) {
     return <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">Repo rejected</span>
   }
   return null
+}
+/** M14: "Updated 12:41 · updating…" over the saved list, or "Couldn't update" with Retry. */
+function UpdateLine({
+  savedAt,
+  loading,
+  error,
+  onRetry,
+}: {
+  savedAt: string | null
+  loading: boolean
+  error: string | null
+  onRetry: () => void
+}) {
+  const time = savedAt ? formatDateTime(savedAt) : ''
+  if (loading) return <p className="text-xs text-slate-500">Updated {time} · updating…</p>
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">
+      <p>
+        Couldn't update. Showing the list from {time}.
+        {error ? <span className="block text-xs text-amber-800">{error}</span> : null}
+      </p>
+      <button type="button" onClick={onRetry} className="shrink-0 font-semibold text-emerald-700 underline">
+        Retry
+      </button>
+    </div>
+  )
 }

@@ -4,6 +4,9 @@ import { supabase } from '../shared/lib/supabase'
 import { AuthContext, LOGIN_EXPIRED_KEY, usernameToEmail, type Profile } from '../shared/lib/authContext'
 import { friendlyError, isTimeout, recordAppEvent } from '../shared/lib/requestErrors'
 import { clearPendingCall } from '../features/queue/pendingCall'
+import { forgetQueueCaches } from '../features/queue/queueCache'
+import { forgetCards } from '../features/queue/cardApi'
+import { startSendingAppEvents } from '../shared/lib/sendAppEvents'
 import { forgetReminders } from '../features/callbacks/push'
 
 // M13 (Maaz, manual 5.16):
@@ -107,10 +110,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       : 'Wrong username or password.'
   }
 
+  // M14: send the phone's speed numbers while someone is logged in.
+  const loggedInId = session?.user.id ?? null
+  useEffect(() => {
+    if (!loggedInId) return
+    return startSendingAppEvents()
+  }, [loggedInId])
+
   async function signOut() {
     signingOut.current = true
     try {
       clearPendingCall()
+      forgetQueueCaches() // M14: the saved queue is deleted on a normal sign-out
+      forgetCards()
       await forgetReminders() // Y4a: this phone stops getting this caller's callback reminders
       await supabase.auth.signOut({ scope: 'local' }) // M13: this phone only
     } finally {
