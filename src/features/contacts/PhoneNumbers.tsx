@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { friendlyError, SLOW_SAVE_MESSAGE } from '../../shared/lib/requestErrors'
 import { Button } from '../../shared/components'
 import { formatDate } from '../../shared/lib/format'
 import { addAccountPhone, fetchAccountPhones, setPhoneStatus, type AccountPhone } from './phonesApi'
@@ -52,7 +53,7 @@ export function PhoneNumbers({
       setRows(await fetchAccountPhones(accountNo))
       setLoadError(null)
     } catch (e) {
-      setLoadError(e instanceof Error ? e.message : 'Could not load the added numbers.')
+      setLoadError(friendlyError(e, 'Could not load the added numbers.'))
     }
   }, [accountNo])
 
@@ -73,7 +74,7 @@ export function PhoneNumbers({
       setConfirming(null)
       await load()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not change the number.')
+      setError(friendlyError(e, 'Could not change the number.', SLOW_SAVE_MESSAGE))
     } finally {
       setBusy(null)
     }
@@ -89,7 +90,7 @@ export function PhoneNumbers({
       setAdding(false)
       await load()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save the number.')
+      setError(friendlyError(e, 'Could not save the number.', SLOW_SAVE_MESSAGE))
     } finally {
       setSaving(false)
     }

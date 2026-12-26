@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { friendlyError } from '../../shared/lib/requestErrors'
 import { Badge, Button, Card, Spinner } from '../../shared/components'
 import { formatDateTime } from '../../shared/lib/format'
 import { fetchCalls, type Call } from './accountApi'
@@ -48,7 +49,7 @@ export function CallHistory({
         setCorrections(fixes)
       })
       .catch((e) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : 'Could not load the call history.')
+        if (!cancelled) setError(friendlyError(e, 'Could not load the call history.'))
       })
       .finally(() => {
         if (!cancelled) setLoading(false)

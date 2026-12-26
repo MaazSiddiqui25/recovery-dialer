@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { friendlyError, SLOW_SAVE_MESSAGE } from '../../shared/lib/requestErrors'
 import { Button, Card } from '../../shared/components'
 import { formatDateTime } from '../../shared/lib/format'
 import { GUARANTOR_OUTCOMES, logGuarantorCall, type GuarantorOutcome } from './guarantorsApi'
@@ -43,7 +44,7 @@ export function GuarantorOutcomePanel({
       })
       onSaved()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save the outcome.')
+      setError(friendlyError(e, 'Could not save the outcome.', SLOW_SAVE_MESSAGE))
       setSaving(false)
     }
   }

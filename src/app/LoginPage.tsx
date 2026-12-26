@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router'
-import { useAuth } from '../shared/lib/authContext'
+import { LOGIN_EXPIRED_KEY, useAuth } from '../shared/lib/authContext'
 import { Button } from '../shared/components'
 
 // Login screen: forest-green top with logo and title, white sign-in sheet, credits footer.
@@ -16,6 +16,14 @@ export function LoginPage() {
     const [showPassword, setShowPassword] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [busy, setBusy] = useState(false)
+    // M13: the login expired by itself (renewal refused) -> say so instead of a silent login page.
+    const [expired] = useState(() => {
+        try {
+            return sessionStorage.getItem(LOGIN_EXPIRED_KEY) === '1'
+        } catch {
+            return false
+        }
+    })
 
     if (session) return <Navigate to="/" replace />
 
@@ -77,6 +85,9 @@ export function LoginPage() {
                                 </button>
                             </div>
                         </label>
+                        {expired && !error && (
+                            <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Your login expired. Please sign in again.</p>
+                        )}
                         {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
                         <Button type="submit" fullWidth loading={busy} className="tracking-wide">
                             Log in

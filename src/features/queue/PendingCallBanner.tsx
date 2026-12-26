@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { friendlyError, SLOW_SAVE_MESSAGE } from '../../shared/lib/requestErrors'
 import { useNavigate } from 'react-router'
 import { Button, Card } from '../../shared/components'
 import { formatDateTime } from '../../shared/lib/format'
@@ -42,7 +43,7 @@ export function PendingCallBanner({ call, onDismiss }: { call: PendingCall; onDi
       clearPendingCall()
       onDismiss()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save. Open the customer and save the result there.')
+      setError(friendlyError(e, 'Could not save. Open the customer and save the result there.', SLOW_SAVE_MESSAGE))
       setSaving(false)
     }
   }

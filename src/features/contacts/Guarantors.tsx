@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { friendlyError, SLOW_SAVE_MESSAGE } from '../../shared/lib/requestErrors'
 import { Button, Card } from '../../shared/components'
 import {
   RELATIONS,
@@ -41,7 +42,7 @@ export function Guarantors({
     try {
       setList(await fetchGuarantors(accountNo))
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load the guarantors.')
+      setError(friendlyError(e, 'Could not load the guarantors.'))
     }
   }, [accountNo])
 
@@ -77,7 +78,7 @@ export function Guarantors({
       setEditing(null)
       await load()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save the guarantor.')
+      setError(friendlyError(e, 'Could not save the guarantor.', SLOW_SAVE_MESSAGE))
     } finally {
       setSaving(false)
     }
@@ -91,7 +92,7 @@ export function Guarantors({
       setConfirmRemove(null)
       await load()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not remove the guarantor.')
+      setError(friendlyError(e, 'Could not remove the guarantor.', SLOW_SAVE_MESSAGE))
     } finally {
       setSaving(false)
     }

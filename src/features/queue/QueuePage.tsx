@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { RetryBox } from '../../shared/components/RetryBox'
+import { friendlyError } from '../../shared/lib/requestErrors'
 import { Link, useSearchParams } from 'react-router'
 import { Badge, Button, Card, EmptyState, Spinner } from '../../shared/components'
 import { formatDate, formatDateTime, formatPKR } from '../../shared/lib/format'
@@ -119,7 +121,7 @@ export function QueuePage() {
       setRows(await fetchQueue())
       setNow(Date.now())
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load the queue.')
+      setError(friendlyError(e, 'Could not load the queue.'))
     } finally {
       setLoading(false)
     }
@@ -356,11 +358,7 @@ export function QueuePage() {
 
       {!loading && error && (
         <Card>
-          <EmptyState
-            title="Couldn't load your queue"
-            message={error}
-            action={<Button onClick={() => void load()}>Try again</Button>}
-          />
+          <RetryBox title="Couldn't load your queue" message={error} onRetry={() => void load()} />
         </Card>
       )}
 
