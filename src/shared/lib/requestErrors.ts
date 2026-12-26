@@ -5,6 +5,8 @@ export const REQUEST_TIMEOUT_MS = 15_000
 export const LONG_REQUEST_TIMEOUT_MS = 120_000 // big admin uploads (merge_upload, add_history_snapshot)
 
 export const SLOW_MESSAGE = 'Taking too long. Check the internet and tap Retry.'
+export const OFFLINE_MESSAGE = 'No internet connection. Connect and tap Retry.'
+export const OFFLINE_SAVE_MESSAGE = 'No internet connection. What you entered is kept: connect and tap Save again.'
 /** For Save buttons: what the caller typed stays in the form. */
 export const SLOW_SAVE_MESSAGE = 'Taking too long. What you entered is kept: check the internet and tap Save again.'
 
@@ -28,7 +30,13 @@ export function isTimeout(e: unknown): boolean {
 
 /** The message to show for an error: the plain "taking too long" line for time-outs. */
 export function friendlyError(e: unknown, fallback: string, slow: string = SLOW_MESSAGE): string {
-  if (isTimeout(e)) return slow
+  if (isTimeout(e)) {
+    // The phone knows it has no connection at all: say that, not "taking too long".
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return slow === SLOW_SAVE_MESSAGE ? OFFLINE_SAVE_MESSAGE : OFFLINE_MESSAGE
+    }
+    return slow
+  }
   if (e instanceof Error && e.message) return e.message
   if (typeof e === 'string' && e) return e
   return fallback

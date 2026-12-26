@@ -100,7 +100,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       return null
     }
-    return isTimeout(error) ? friendlyError(error, '') : 'Wrong username or password.'
+    return isTimeout(error)
+      ? navigator.onLine === false
+        ? 'No internet connection. Connect and tap Log in again.'
+        : "Couldn't reach the server. Check the internet and tap Log in again."
+      : 'Wrong username or password.'
   }
 
   async function signOut() {
