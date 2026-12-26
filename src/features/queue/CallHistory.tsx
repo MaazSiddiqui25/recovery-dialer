@@ -6,6 +6,7 @@ import { fetchCalls, type Call } from './accountApi'
 import { OUTCOME_LABELS } from './label'
 import { CorrectCallForm } from '../outcomes/CorrectCallForm'
 import { canCorrect, loadCorrections, type CallCorrection } from '../outcomes/correctionsApi'
+import type { UnsentCall } from '../outcomes/unsentCalls'
 
 // Y2b: every call for this account, newest first (manual section 6, "Call history on customer card").
 // Shows "You" or "Earlier caller" (callers can't read other callers' profiles).
@@ -27,7 +28,9 @@ export function CallHistory({
   hasMore: latestHasMore,
   corrections: latestCorrections,
   onChanged,
+  unsent = [],
 }: {
+  unsent?: UnsentCall[] // M14b: results of this customer still on the phone (shown first, no Correct)
   accountNo: string
   currentUserId: string | null
   calls: Call[] // latest calls from the card, newest first
@@ -74,7 +77,24 @@ export function CallHistory({
 
       {error && <p className="text-sm text-red-600">{error}</p>}
 
-      {visible.length === 0 && <p className="text-sm text-slate-500">No calls yet</p>}
+      {unsent.length > 0 && (
+        <ul>
+          {unsent.map((u) => (
+            <li key={u.clientId} className="space-y-1 border-t border-slate-100 py-2 text-sm">
+              <div className="flex items-start justify-between gap-2">
+                <Badge>{OUTCOME_LABELS[u.row.outcome] ?? u.row.outcome}</Badge>
+                <span className="shrink-0 text-xs text-slate-500">{formatDateTime(u.savedAt)}</span>
+              </div>
+              <p className={`text-xs font-medium ${u.refused ? 'text-red-600' : 'text-sky-700'}`}>
+                {u.refused ? `Not saved: ${u.refused}` : 'Sending…'}
+              </p>
+              {u.row.note && <p className="text-slate-700">{u.row.note}</p>}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {visible.length === 0 && unsent.length === 0 && <p className="text-sm text-slate-500">No calls yet</p>}
 
       {visible.length > 0 && (
         <ul>

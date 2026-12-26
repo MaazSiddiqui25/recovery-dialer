@@ -7,6 +7,7 @@ import { clearPendingCall } from '../features/queue/pendingCall'
 import { forgetQueueCaches } from '../features/queue/queueCache'
 import { forgetCards } from '../features/queue/cardApi'
 import { startSendingAppEvents } from '../shared/lib/sendAppEvents'
+import { startSendingUnsent } from '../features/outcomes/unsentCalls'
 import { forgetReminders } from '../features/callbacks/push'
 
 // M13 (Maaz, manual 5.16):
@@ -114,7 +115,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loggedInId = session?.user.id ?? null
   useEffect(() => {
     if (!loggedInId) return
-    return startSendingAppEvents()
+    const stopEvents = startSendingAppEvents()
+    const stopUnsent = startSendingUnsent(loggedInId) // M14b: results saved while offline
+    return () => {
+      stopEvents()
+      stopUnsent()
+    }
   }, [loggedInId])
 
   async function signOut() {

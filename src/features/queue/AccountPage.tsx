@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { RetryBox } from '../../shared/components/RetryBox'
 import { friendlyError } from '../../shared/lib/requestErrors'
 import { modelName } from '../../shared/lib/productName'
@@ -8,6 +8,7 @@ import { formatDate, formatPKR } from '../../shared/lib/format'
 import type { Account } from './accountApi'
 import { fetchCard, rememberedCard, type CardData } from './cardApi'
 import { cachedQueueRow } from './queueCache'
+import { useUnsentCalls } from '../outcomes/unsentCalls'
 import { CallHistory } from './CallHistory'
 import { clearPendingCall, getPendingCall, savePendingCall, type PendingCall } from './pendingCall'
 import { OutcomePanel } from '../outcomes/OutcomePanel'
@@ -72,6 +73,16 @@ export function AccountPage() {
   const refresh = useCallback(async () => {
     await load()
   }, [load])
+
+  // M14b: results of this customer still on the phone. When one gets sent, reload the card so the
+  // saved row replaces the "Sending…" one.
+  const unsent = useUnsentCalls(userId).filter((c) => c.row.account_no === accountNo)
+  const waitingCount = unsent.filter((c) => !c.refused).length
+  const lastWaiting = useRef(waitingCount)
+  useEffect(() => {
+    if (waitingCount < lastWaiting.current) void refresh()
+    lastWaiting.current = waitingCount
+  }, [waitingCount, refresh])
 
   // The top of the card while it loads: this session's card, else the queue's saved row.
   const top: Partial<Account> | null =
@@ -248,6 +259,7 @@ export function AccountPage() {
             calls={card.calls}
             hasMore={card.hasMoreCalls}
             corrections={card.corrections}
+            unsent={unsent}
             onChanged={refresh}
           />
         </>
