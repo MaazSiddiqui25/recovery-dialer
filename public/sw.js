@@ -16,6 +16,11 @@ const PAGE_CACHE = 'recovery-dialer-page-v1'
 const ASSET_CACHE = 'recovery-dialer-assets-v1'
 const PAGE_KEY = '/__last-good-page'
 const RETRY_DELAYS_MS = [500, 1500]
+// M16b: a page load that hangs (no answer at all) waits this long before the saved page is shown;
+// the network answer still arrives in the background and refreshes the saved copy.
+const SLOW_PAGE_MS = 4000
+// With no saved page yet, give up after this long and show the "Can't reach the server" page.
+const NO_COPY_GIVE_UP_MS = 20000
 
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (event) =>
@@ -32,7 +37,7 @@ self.addEventListener('fetch', (event) => {
   // Only our own pages and files; leave Supabase and other sites alone.
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return
   const path = new URL(req.url).pathname
-  if (req.mode === 'navigate') event.respondWith(page(req))
+  if (req.mode === 'navigate') event.respondWith(page(event))
   else if (path.startsWith('/assets/')) event.respondWith(asset(req))
   else event.respondWith(fetchWithRetry(req).catch(() => Response.error()))
 })
@@ -57,25 +62,47 @@ async function fetchWithRetry(req) {
   }
 }
 
-/** Page load: network first (3 tries); if all fail, the last good page; if none, a small "offline" page. */
-async function page(req) {
-  try {
-    const res = await fetchWithRetry(req)
+/**
+ * Page load: network first (3 tries). If the network fails, or doesn't answer within 4 s (M16b: the
+ * phone's connection hangs after waking up), the last good page is shown at once and the network
+ * answer, when it comes, only refreshes the saved copy. With no saved copy: wait up to 20 s, then
+ * a small "Can't reach the server · Retry" page.
+ */
+async function page(event) {
+  const req = event.request
+  const network = fetchWithRetry(req).then((res) => {
     const type = res.headers.get('content-type') || ''
-    if (res.ok && type.includes('text/html')) {
-      const copy = res.clone()
-      savePage(copy).catch(() => {})
-    }
+    if (res.ok && type.includes('text/html')) event.waitUntil(savePage(res.clone()).catch(() => {}))
     return res
+  })
+  network.catch(() => {}) // never an unhandled rejection
+
+  let saved = null
+  try {
+    saved = await (await caches.open(PAGE_CACHE)).match(PAGE_KEY)
   } catch {
-    try {
-      const saved = await (await caches.open(PAGE_CACHE)).match(PAGE_KEY)
-      if (saved) return saved
-    } catch {
-      // cache not available: fall through
-    }
-    return offlinePage()
+    // cache not available
   }
+
+  if (!saved) {
+    return Promise.race([
+      network,
+      wait(NO_COPY_GIVE_UP_MS).then(() => {
+        throw new Error('slow')
+      }),
+    ]).catch(() => offlinePage())
+  }
+
+  const first = await Promise.race([
+    network.then(
+      (res) => ({ res }),
+      () => ({ res: null }),
+    ),
+    wait(SLOW_PAGE_MS).then(() => ({ res: null })),
+  ])
+  if (first.res) return first.res
+  event.waitUntil(network.catch(() => {})) // keep refreshing the saved copy in the background
+  return saved
 }
 
 /** Keep this page, and drop saved build files it doesn't use (old builds). */
