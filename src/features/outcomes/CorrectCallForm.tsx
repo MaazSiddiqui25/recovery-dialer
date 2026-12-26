@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { friendlyError, SLOW_SAVE_MESSAGE } from '../../shared/lib/requestErrors'
 import { Button } from '../../shared/components'
 import { OUTCOME_LABEL, fmtDateTime } from '../../shared/lib/callLabels'
 import { CORRECTABLE_OUTCOMES, correctCall } from './correctionsApi'
@@ -71,7 +72,7 @@ export function CorrectCallForm({
       })
       onSaved()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save the correction.')
+      setError(friendlyError(e, 'Could not save the correction.', SLOW_SAVE_MESSAGE))
       setSaving(false)
     }
   }

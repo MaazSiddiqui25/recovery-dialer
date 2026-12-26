@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
+import { RetryBox } from '../../shared/components/RetryBox'
+import { friendlyError } from '../../shared/lib/requestErrors'
 import { modelName } from '../../shared/lib/productName'
 import { Link, useParams } from 'react-router'
-import { Button, Card, EmptyState, Spinner } from '../../shared/components'
+import { Card, EmptyState, Spinner } from '../../shared/components'
 import { formatDate, formatPKR } from '../../shared/lib/format'
 import { fetchAccount, type Account } from './accountApi'
 import { CallHistory } from './CallHistory'
@@ -42,7 +44,7 @@ export function AccountPage() {
     try {
       setAccount(await fetchAccount(accountNo))
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load this customer.')
+      setError(friendlyError(e, 'Could not load this customer.'))
     } finally {
       setLoading(false)
     }
@@ -114,7 +116,7 @@ export function AccountPage() {
 
       {!loading && error && (
         <Card>
-          <EmptyState title="Couldn't load this customer" message={error} action={<Button onClick={() => void load()}>Try again</Button>} />
+          <RetryBox title="Couldn't load this customer" message={error} onRetry={() => void load()} />
         </Card>
       )}
 
