@@ -7,13 +7,17 @@ import { formatDate, formatDateTime, formatPKR } from '../../shared/lib/format'
 import {
   dueDay,
   hasInstallmentThisMonth,
+  isCarriedOver,
   karachiToday,
+  monthName,
   monthStatus,
   shortDate,
   type MonthStatus,
 } from '../../shared/lib/dueDates'
 import { fetchQueue, type QueueRow } from './queueApi'
 import { readQueueCache, writeQueueCache } from './queueCache'
+import { useMonthStart } from './monthStart'
+import { CarriedProgress, MonthSwitch } from './MonthSwitch'
 import { UnsentBox } from '../outcomes/UnsentBox'
 import { OUTCOME_LABELS } from './label'
 import { getPendingCall } from './pendingCall'
@@ -104,12 +108,15 @@ export function QueuePage() {
   const searching = query.trim() !== ''
   const dueRange = readDueRange(params.get('from'), params.get('to'))
   const filtering = searching || !!dueRange
+  // M17: ?view=left shows the unpaid carried over from earlier months.
+  const carried = params.get('view') === 'left'
   const [dateOpen, setDateOpen] = useState(false)
-  const writeParams = (next: { tab?: TabKey; q?: string; range?: DueRange | null }) => {
+  const writeParams = (next: { tab?: TabKey; q?: string; range?: DueRange | null; carried?: boolean }) => {
     const nextTab = next.tab ?? tab
     const nextQuery = next.q ?? query
     const nextRange = next.range === undefined ? dueRange : next.range
     const out: Record<string, string> = {}
+    if (next.carried ?? carried) out.view = 'left'
     if (nextTab !== DEFAULT_TAB) out.tab = nextTab
     if (nextQuery) out.q = nextQuery
     if (nextRange) {
@@ -181,11 +188,20 @@ export function QueuePage() {
     } satisfies Record<TabKey | 'all', Item[]>
   }, [rows, now])
 
+  // M17: carried over, biggest arrears first. Recovered = was unpaid when the month began, isn't now.
+  const monthStart = useMonthStart(userId, savedAt)
+  const carriedItems = lists.all
+    .filter((i) => isCarriedOver(i.row))
+    .sort((a, b) => arrearsOf(b.row) - arrearsOf(a.row) || nameOf(a.row).localeCompare(nameOf(b.row)))
+  const atStart = new Set(monthStart)
+  const recovered = lists.all.filter((i) => atStart.has(i.row.account_no ?? '') && !isCarriedOver(i.row)).length
+  const carriedAmount = carriedItems.reduce((sum, i) => sum + arrearsOf(i.row), 0)
+
   const current = TABS.find((t) => t.key === tab)!
   // Y1f: while searching or filtering by due date, every customer in this caller's queue that
   // matches, whatever the tab. With a due date: earliest due date first, then biggest arrears.
   const visible = (() => {
-    if (!filtering) return lists[tab]
+    if (!filtering) return carried ? carriedItems : lists[tab]
     const found = lists.all.filter((i) => matchesSearch(i.row, query))
     if (!dueRange) return found
     const dates = datesBetween(dueRange)
@@ -195,7 +211,13 @@ export function QueuePage() {
       .sort((a, b) => a.on.localeCompare(b.on) || arrearsOf(b.i.row) - arrearsOf(a.i.row))
       .map((x) => x.i)
   })()
-  const listTitle = dueRange ? rangeLabel(dueRange) : searching ? 'Search results' : current.label
+  const listTitle = dueRange
+    ? rangeLabel(dueRange)
+    : searching
+      ? 'Search results'
+      : carried
+        ? `${monthName(-1)} and older, not paid`
+        : current.label
   const firstName = (profile?.full_name ?? profile?.username ?? '').trim().split(/\s+/)[0]
   const paidCount = lists.paid.length
   const behindTotal = rows.reduce((sum, r) => sum + arrearsOf(r), 0)
@@ -307,8 +329,19 @@ export function QueuePage() {
         </div>
       )}
 
-      {/* Tabs with counts (hidden while searching or filtering by date) */}
-      <div role="tablist" hidden={filtering} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pt-2">
+      {!filtering && (
+        <MonthSwitch
+          carried={carried}
+          leftCount={waiting ? null : carriedItems.length}
+          onChange={(value) => writeParams({ carried: value })}
+        />
+      )}
+      {!filtering && carried && hasData && (
+        <CarriedProgress recovered={recovered} left={carriedItems.length} amount={carriedAmount} />
+      )}
+
+      {/* Tabs with counts (hidden while searching, filtering by date, or on last month's list) */}
+      <div role="tablist" hidden={filtering || carried} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pt-2">
         {TABS.map((t) => {
           const active = t.key === tab
           const count = waiting ? '–' : lists[t.key].length
@@ -397,7 +430,10 @@ export function QueuePage() {
               }
             />
           ) : (
-            <EmptyState title="All clear" message={current.empty} />
+            <EmptyState
+              title="All clear"
+              message={carried ? `Nothing left from ${monthName(-1)} or earlier.` : current.empty}
+            />
           )}
         </Card>
       )}
@@ -406,7 +442,7 @@ export function QueuePage() {
         <ul className="grid gap-2.5 md:grid-cols-2 md:gap-4 xl:grid-cols-3">
           {visible.map((item) => (
             <li key={item.row.account_no ?? ''} className="h-full">
-              <QueueCard item={item} showStatus={filtering || tab === 'callbacks'} />
+              <QueueCard item={item} showStatus={filtering || carried || tab === 'callbacks'} />
             </li>
           ))}
         </ul>

@@ -116,3 +116,20 @@ export function monthStatus(a: DueAccount, today = karachiToday()): MonthStatus 
   const [y, m, d] = today.split('-').map(Number)
   return Math.min(day, daysInMonth(y, m)) < d ? 'unpaid' : 'due_later'
 }
+
+// ---- M17 (Maaz): unpaid carried over from earlier months ----
+
+/** The oldest unpaid installment is before this month, and something is still owed. */
+export function isCarriedOver(
+  a: { next_due_date: string | null; arrears: number | null; remaining_balance: number | null },
+  today = karachiToday(),
+): boolean {
+  if (!a.next_due_date || a.next_due_date >= `${today.slice(0, 7)}-01`) return false
+  return (a.arrears ?? 0) > 0 || (a.remaining_balance ?? 0) > 0
+}
+
+/** English month name; offset -1 = last month. */
+export function monthName(offset = 0, today = karachiToday()): string {
+  const [y, m] = today.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1 + offset, 1)).toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' })
+}

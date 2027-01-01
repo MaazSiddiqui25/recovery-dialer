@@ -1288,6 +1288,18 @@ export type Database = {
         Args: { p_dry_run?: boolean; p_file_name: string; p_rows: Json }
         Returns: Json
       }
+      month_progress: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          caller_id: string
+          left_amount: number
+          left_count: number
+          name: string
+          recovered: number
+          total: number
+        }[]
+      }
+      month_start_unpaid: { Args: Record<PropertyKey, never>; Returns: Json }
       normalize_phone: { Args: { p_raw: string }; Returns: string }
       pick_spot_checks: {
         Args: { p_day: string; p_per_caller?: number }
